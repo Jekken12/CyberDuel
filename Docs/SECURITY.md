@@ -6,11 +6,13 @@ El modo visitante utiliza un alias público y un avatar genérico. Su credencial
 
 Los comandos de Malware Delivery alimentan un intérprete cerrado de reglas de juego. Un archivo es una entrada de un catálogo en memoria. Sus nombres, extensiones y miniaturas pertenecen al juego. El entrenamiento se resuelve con un rival local y sus resultados se distinguen de los duelos entre personas.
 
+Los paquetes de Firewall Siege son registros de juego en memoria. Sus tres rutas, señales y sellos son ficticios. La LAN transmite intenciones y estados de la ronda entre los jugadores.
+
 ## Límites de confianza
 
 | Frontera | Dato aceptado | Decisión |
 |---|---|---|
-| UI a árbitro | Pulsación, carácter, selección, cambio de ranura, envío o contramedida | El árbitro comprueba rol, fase, catálogo, orden, reloj y disponibilidad. |
+| UI a árbitro | Pulsación, carácter, selección, cambio de ranura, envío, contramedida o clasificación de un paquete virtual | El árbitro comprueba rol, fase, catálogo, reloj, disponibilidad y, según la operación, orden, energía y vigencia del paquete. |
 | Cliente a Host | Acciones y confirmación de preparado | El Host asigna el rol por conexión, valida y distribuye el estado. |
 | Host a cliente | Reloj, cambios de fase, puntuación y desenlace | El cliente presenta la decisión del Host. |
 | Visitante a identidad real | Elección expresa del flujo de cuenta en una versión futura | El servicio de identidad verificará la autenticación. |

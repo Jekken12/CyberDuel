@@ -55,7 +55,7 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 1. Inicia el juego y selecciona **Entrenamiento** o **Iniciar operación**.
 2. Accede como visitante con un alias de 2 a 20 caracteres.
 3. Selecciona AEGIS o GHOST.
-4. Abre **Trabajo** desde el escritorio, elige la dificultad e inicia el entrenamiento de Malware Delivery.
+4. Abre **Trabajo**, selecciona una operación y dificultad e inicia el entrenamiento. La Release v0.4.0-demo solo ofrece Malware Delivery. Firewall Siege está en la rama `develop`.
 5. Lee las instrucciones y espera la cuenta regresiva. Puedes pulsar **Estoy listo** para adelantarla.
 6. Juega contra el rival automatizado. Al finalizar, revisa el resultado y la explicación educativa. El botón **Ayuda** permite consultar las instrucciones durante el entrenamiento.
 
@@ -70,6 +70,10 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 
 Cada ronda válida concede una estrella al ganador. En Principiante, las instrucciones duran 10 segundos; en Experta, 5 segundos. A continuación comienza una cuenta regresiva de tres segundos.
 
+### Firewall Siege (develop)
+
+GHOST combina cinco clases de paquetes virtuales entre ambas dificultades, elige rutas y administra su energía. AEGIS observa el tráfico enviado y arrastra cada paquete a **Permitir**, **Inspeccionar** o **Bloquear**. GHOST gana si la integridad llega a cero. AEGIS gana si el servidor sigue operativo al cabo de 45 segundos. Consulta [reglas, controles y pruebas](Docs/FIREWALL.md).
+
 ### Multijugador LAN (dos computadoras)
 
 El modo local utiliza conexión directa por IPv4 y no requiere servicios de Internet. Los dos equipos deben estar conectados a la misma red Wi-Fi, hotspot o Ethernet y ejecutar la misma versión del juego.
@@ -79,7 +83,7 @@ El modo local utiliza conexión directa por IPv4 y no requiere servicios de Inte
 1. Abre una terminal y ejecuta `ipconfig`.
 2. Identifica la dirección IPv4 de tu adaptador de red conectado.
 3. En el juego, selecciona una facción y abre **Trabajo**.
-4. Escoge la dificultad y el puerto (por defecto, **UDP 7777**).
+4. Escoge la operación, la dificultad y el puerto (por defecto, **UDP 7777**).
 5. Pulsa **Crear partida**.
 
 **Segunda computadora (cliente)**
@@ -87,7 +91,7 @@ El modo local utiliza conexión directa por IPv4 y no requiere servicios de Inte
 1. Selecciona la facción contraria y abre **Trabajo**.
 2. Introduce la IPv4 del Host y el mismo puerto.
 3. Pulsa **Conectar**.
-4. Verifica los alias y las facciones. Ambos jugadores deben pulsar **Estoy preparado**.
+4. Verifica la operación que eligió el Host, los alias y las facciones. Ambos jugadores deben pulsar **Estoy preparado**.
 5. Lee las instrucciones. Si ambos pulsan **Estoy listo**, se adelanta la cuenta regresiva.
 
 **Si no conecta:** comprueba la IP, el puerto y la red; evita redes de invitados con aislamiento de clientes. Si Windows bloquea la entrada, autoriza únicamente el ejecutable que actúa como Host, el puerto UDP seleccionado, la subred local y el perfil privado en una red de confianza. No desactives el firewall.
@@ -117,12 +121,12 @@ Consulta la [guía técnica LAN](Docs/NETWORK.md) para más información.
 | Operación | Mecánica | Concepto educativo | Estado |
 | --- | --- | --- | --- |
 | Malware Delivery | Envío de archivos virtuales contra defensa mediante comandos | Protección y cuarentena | Jugable |
-| Firewall Siege | Oleadas de paquetes virtuales contra filtrado defensivo | Redes y firewall | Planificado |
+| Firewall Siege | Tráfico virtual en tres rutas contra inspección y filtrado defensivo | Redes y firewall | Jugable en `develop` |
 | Crypto Lockdown | Construcción de circuitos de bloqueo y recuperación autorizada | Cifrado y claves | Planificado |
 | Data Corruption | Alteración simulada y reconstrucción de bloques | Integridad y SHA-256 | Planificado |
 | System Blackout | Interrupción simulada de nodos y recuperación de rutas | Confianza y disponibilidad | Planificado |
 
-El formato final contempla cinco rondas y una estrella por ronda ganada. Esta demo contiene una operación jugable; el resto son objetivos de desarrollo, no funcionalidades terminadas.
+El formato final contempla cinco rondas y una estrella por ronda ganada. La Release v0.4.0-demo contiene Malware Delivery. En `develop` se puede jugar Malware Delivery o Firewall Siege como rondas independientes.
 
 ## Tecnologías
 
@@ -262,6 +266,7 @@ Para ejecutar las pruebas desde Unity, abre **Window → General → Test Runner
 ## Documentación
 
 - [Guía de la versión V4](Docs/V4.md)
+- [Reglas y pruebas de Firewall Siege](Docs/FIREWALL.md)
 - [Arquitectura y conexión LAN](Docs/NETWORK.md)
 - [Distribución de tareas](Docs/TASKS.md)
 - [Créditos y licencias de recursos](Docs/ASSET_CREDITS.md)

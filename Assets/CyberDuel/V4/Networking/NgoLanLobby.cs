@@ -13,8 +13,8 @@ namespace CyberDuel.V4
     public sealed class NgoLanLobby : ILanLobby
     {
         private const string Channel = "CyberDuel.V4.Lan";
-        private const int MaxMessageChars = 1800;
-        private const byte Protocol = 1;
+        private const int MaxMessageChars = 2800;
+        private const byte Protocol = 2;
         private enum MessageKind { Lobby, Ready, Snapshot, Intent, Done }
 
         [Serializable]
@@ -23,6 +23,7 @@ namespace CyberDuel.V4
             public MessageKind kind;
             public string alias;
             public bool ghost, expert, ready;
+            public OperationKind operation;
             public OperationIntent intent;
             public OperationState state;
         }
@@ -45,6 +46,7 @@ namespace CyberDuel.V4
         public bool PeerReady { get; private set; }
         public bool LocalGhost { get; private set; }
         public bool Expert { get; private set; }
+        public OperationKind SelectedOperation { get; private set; }
         public string LocalAlias { get; private set; }
         public string PeerAlias { get; private set; }
         public string Status { get; private set; } = "LAN disponible · conexión por IPv4";
@@ -53,10 +55,12 @@ namespace CyberDuel.V4
         public event Action Changed;
         public event Action Started;
 
-        public bool Host(bool ghost, bool expert, string alias, ushort port)
+        public bool Host(bool ghost, bool expert, string alias, ushort port, OperationKind kind = OperationKind.Delivery)
         {
             if (Active) return false;
             if (!ValidAlias(alias) || port == 0) return Fail("Alias o puerto LAN no válido.");
+            if (!Enum.IsDefined(typeof(OperationKind), kind)) return Fail("Operación desconocida.");
+            SelectedOperation = kind;
             Setup(true, ghost, expert, alias, "127.0.0.1", port);
             manager.NetworkConfig.ConnectionApproval = true;
             manager.ConnectionApprovalCallback = Approve;
@@ -224,7 +228,8 @@ namespace CyberDuel.V4
             PublishLobby();
             Changed?.Invoke();
             if (!LocalReady || !PeerReady || round != null || !BothPresent) return;
-            round = NetworkOperation.Host(LocalGhost, Expert, Guid.NewGuid().GetHashCode(), ReleaseRound, briefing: true);
+            round = NetworkOperation.Host(LocalGhost, Expert, Guid.NewGuid().GetHashCode(), ReleaseRound,
+                briefing: true, kind: SelectedOperation);
             PublishSnapshot();
             Started?.Invoke();
         }
@@ -233,14 +238,14 @@ namespace CyberDuel.V4
         {
             if (peer.HasValue)
                 Send(peer.Value, new Message { kind = MessageKind.Lobby, alias = LocalAlias, ghost = LocalGhost,
-                    expert = Expert, ready = LocalReady });
+                    expert = Expert, ready = LocalReady, operation = SelectedOperation });
         }
 
         private void PublishSnapshot()
         {
             if (!peer.HasValue) return;
             var state = round.State;
-            Send(peer.Value, new Message { kind = MessageKind.Snapshot, state = state });
+            Send(peer.Value, new Message { kind = MessageKind.Snapshot, state = state.ForViewer(!LocalGhost) });
             lastPhase = state.phase;
             lastStage = state.roundStage;
             nextSnapshot = Time.realtimeSinceStartupAsDouble + .1;
@@ -289,15 +294,16 @@ namespace CyberDuel.V4
                 }
             }
             else if (message.kind == MessageKind.Lobby && round == null && ValidAlias(message.alias) &&
-                message.ghost != LocalGhost)
+                message.ghost != LocalGhost && Enum.IsDefined(typeof(OperationKind), message.operation))
             {
                 welcomed = true;
                 PeerAlias = message.alias;
                 Expert = message.expert;
+                SelectedOperation = message.operation;
                 PeerReady = message.ready;
                 Report("Sala de espera · confirma cuando estés preparado");
             }
-            else if (message.kind == MessageKind.Snapshot && welcomed && message.state != null)
+            else if (message.kind == MessageKind.Snapshot && welcomed && message.state?.kind == SelectedOperation)
             {
                 if (round == null)
                 {

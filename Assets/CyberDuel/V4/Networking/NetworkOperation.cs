@@ -7,7 +7,7 @@ namespace CyberDuel.V4
     public sealed class NetworkOperation : IOperationSession
     {
         private readonly bool localGhost;
-        private readonly MalwareReferee referee;
+        private readonly IOperationReferee referee;
         private readonly DeliveryManifest manifest;
         private readonly Stopwatch clock;
         private readonly RoundStart start;
@@ -19,13 +19,15 @@ namespace CyberDuel.V4
         public OperationState State => referee?.State ?? replica;
         public bool IsTraining => false;
 
-        private NetworkOperation(bool ghost, MalwareReferee authority, OperationState initial,
+        private NetworkOperation(bool ghost, IOperationReferee authority, OperationState initial,
             Action<OperationIntent> send, Action onRelease, bool briefing = false)
         {
             localGhost = ghost;
             referee = authority;
             replica = initial;
-            manifest = authority?.Manifest ?? new DeliveryManifest(initial.seed, initial.expert);
+            manifest = (authority as MalwareReferee)?.Manifest;
+            if (initial?.kind == OperationKind.Delivery)
+                manifest = new DeliveryManifest(initial.seed, initial.expert);
             publishIntent = send;
             release = onRelease;
             if (authority != null)
@@ -36,9 +38,15 @@ namespace CyberDuel.V4
         }
 
         public static NetworkOperation Host(bool ghost, bool expert, int seed, Action onRelease,
-            bool ghostCharge = false, bool aegisCharge = false, bool briefing = false)
+            bool ghostCharge = false, bool aegisCharge = false, bool briefing = false,
+            OperationKind kind = OperationKind.Delivery)
         {
-            var referee = new MalwareReferee(seed, expert, ghostCharge, aegisCharge);
+            IOperationReferee referee = kind switch
+            {
+                OperationKind.Delivery => new MalwareReferee(seed, expert, ghostCharge, aegisCharge),
+                OperationKind.Firewall => new FirewallReferee(seed, expert),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind))
+            };
             return new NetworkOperation(ghost, referee, null, null, onRelease, briefing);
         }
 
@@ -75,19 +83,14 @@ namespace CyberDuel.V4
         public void ApplyHostSnapshot(OperationState next)
         {
             if (released || referee != null || next == null || next.seed != replica.seed) return;
-            if (next.expert != replica.expert || next.nowMs < replica.nowMs || next.briefingClockMs < replica.briefingClockMs ||
+            if (next.kind != replica.kind || next.expert != replica.expert || next.nowMs < replica.nowMs ||
+                next.briefingClockMs < replica.briefingClockMs ||
                 replica.phase == OperationPhase.Finished || !CanDisplay(next)) return;
             replica = next;
         }
 
         private bool CanDisplay(OperationState state)
         {
-            if (state.slots == null || state.slots.Length != manifest.Order.Length ||
-                state.entry == null || state.entry.Length > 48 || state.commandsDone < 0 ||
-                state.commandsDone > manifest.Commands.Length ||
-                (state.commandsDone == manifest.Commands.Length && state.phase != OperationPhase.Finished))
-                return false;
-
             if (!Enum.IsDefined(typeof(OperationPhase), state.phase) || !Enum.IsDefined(typeof(OperationOutcome), state.outcome) ||
                 !Enum.IsDefined(typeof(RoundStage), state.roundStage) || state.briefingClockMs < 0 ||
                 state.briefingEndsMs < state.briefingClockMs || state.briefingEndsMs > 13000 ||
@@ -96,12 +99,40 @@ namespace CyberDuel.V4
                 state.nowMs > state.deadlineMs + MalwareReferee.TransferMs)
                 return false;
 
+            if (state.kind == OperationKind.Firewall) return ValidFirewall(state);
+            if (manifest == null || state.slots == null || state.slots.Length != manifest.Order.Length ||
+                state.entry == null || state.entry.Length > 48 || state.commandsDone < 0 ||
+                state.commandsDone > manifest.Commands.Length ||
+                (state.commandsDone == manifest.Commands.Length && state.phase != OperationPhase.Finished))
+                return false;
+
             foreach (int slot in state.slots)
                 if (slot < -1 || slot >= manifest.Files.Length) return false;
             foreach (char character in state.entry)
                 if (character < 32 || character > 126) return false;
             return state.typed >= 0 && state.typed <= 1000000 && state.errors >= 0 && state.errors <= state.typed;
         }
+
+        private static bool ValidFirewall(OperationState state)
+        {
+            var data = state.firewall;
+            if (data == null || data.traffic == null || data.recent == null ||
+                data.traffic.Length > FirewallState.MaxActive || data.recent.Length > FirewallState.MaxRecent ||
+                state.nowMs > state.deadlineMs || data.maxIntegrity <= 0 || data.maxEnergy <= 0 ||
+                data.integrity < 0 || data.integrity > data.maxIntegrity || !float.IsFinite(data.energy) ||
+                data.energy < 0 || data.energy > data.maxEnergy || data.sent < 0) return false;
+            foreach (var packet in data.traffic)
+                if (!ValidPacket(packet, data.sent) || packet.verdict != FirewallVerdict.Pending) return false;
+            foreach (var packet in data.recent)
+                if (!ValidPacket(packet, data.sent) || packet.verdict == FirewallVerdict.Pending) return false;
+            return true;
+        }
+
+        private static bool ValidPacket(FirewallPacket packet, int sent) =>
+            packet.id > 0 && packet.id <= sent && packet.channel >= 0 && packet.channel < FirewallRules.Channels &&
+            packet.payload >= -1 && packet.payload <= (int)FirewallPayload.Intense &&
+            packet.sent >= 0 && packet.arrival > packet.sent && packet.seal >= 0 && packet.seal <= 3 &&
+            Enum.IsDefined(typeof(FirewallClue), packet.clue) && Enum.IsDefined(typeof(FirewallVerdict), packet.verdict);
 
         public void PeerLeft()
         {

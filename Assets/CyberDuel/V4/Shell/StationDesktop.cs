@@ -11,6 +11,7 @@ namespace CyberDuel.V4
         TextField address, portField;
         string lastIp="127.0.0.1", lastPort="7777";
         bool inNetworkOperation;
+        OperationKind selectedOperation;
         bool unread;
         string[] docs = {"Protocolo de acceso","Guía de operación","Política de invitados"};
 
@@ -175,8 +176,18 @@ namespace CyberDuel.V4
         {
             var p=roomContents;if(p==null)return;p.Clear();
             Text(p,"OPERACIONES  /  "+Faction,"eyebrow");Text(p,"Trabajo","h2");
+            var kind=room.Active && (room.IsHost || room.Connected)?room.SelectedOperation:selectedOperation;
+            var selection=Box(p,"row");
+            foreach(var choice in new[]{OperationKind.Delivery,OperationKind.Firewall})
+            {
+                var option=OperationCatalog.Get(choice);
+                ActionButton(selection,"select-"+option.Id,option.Title,choice==OperationKind.Firewall?"shield":"crosshair",
+                    ()=>{selectedOperation=choice;WorkFolder();},kind==choice?"chip-on":"chip").SetEnabled(!room.Active);
+            }
+            var descriptor=OperationCatalog.Get(kind);
             var mode=Box(p,"mode-tile");Icon(mode,"crosshair",40);var copy=Box(mode,"grow");
-            Text(copy,"Malware Delivery","subhead");Text(copy,"Entrenamiento local o duelo LAN","small");
+            Text(copy,descriptor.Title,"subhead").name="work-operation";
+            Text(copy,descriptor.Brief,"small");
             var options=Box(p,"row");
             ActionButton(options,"difficulty-easy","Principiante","",()=>{expert=false;WorkFolder();},expert?"chip":"chip-on").SetEnabled(!room.Active);
             ActionButton(options,"difficulty-hard","Experta","",()=>{expert=true;WorkFolder();},expert?"chip-on":"chip").SetEnabled(!room.Active);
@@ -190,7 +201,7 @@ namespace CyberDuel.V4
                 portField=new TextField("Puerto"){value=lastPort,maxLength=5,name="join-port"};portField.AddToClassList("port-field");fields.Add(portField);
                 portField.RegisterValueChangedCallback(e=>lastPort=e.newValue);
                 ActionButton(fields,"join","Conectar","network",()=>{if(ReadPort(out ushort port))room.Join(Ghost,Alias,lastIp,port);},"chip").SetEnabled(room.Available);
-                ActionButton(p,"host","Crear partida","server",()=>{if(ReadPort(out ushort port))room.Host(Ghost,expert,Alias,port);},"chip").SetEnabled(room.Available);
+                ActionButton(p,"host","Crear partida","server",()=>{if(ReadPort(out ushort port))room.Host(Ghost,expert,Alias,port,selectedOperation);},"chip").SetEnabled(room.Available);
             }
             if(room.Active)
             {
@@ -208,9 +219,10 @@ namespace CyberDuel.V4
             Text(p,"Salas privadas por Internet · Photon Fusion pendiente","small");
             var catalog=new Foldout{text="Próximos desafíos",value=false};
             p.Add(catalog);
-            for(int i=1;i<OperationCatalog.Rounds.Count;i++)
+            foreach(var def in OperationCatalog.Rounds)
             {
-                var def=OperationCatalog.Rounds[i];var row=Box(catalog,"list-row");
+                if(def.Module!=null)continue;
+                var row=Box(catalog,"list-row");
                 var img=Box(row,"glyph");img.style.width=38;img.style.height=38;img.style.marginRight=12;
                 img.style.backgroundImage=new StyleBackground(Resources.Load<Sprite>(def.Sprite));
                 var detail=Box(row,"grow");Text(detail,def.Title,"subhead");Text(detail,def.Brief+"  ·  En desarrollo","small");
@@ -224,21 +236,23 @@ namespace CyberDuel.V4
         void StartNetworkOperation(){ if(Screen==ScreenId.Desktop)LaunchOperation(true); }
         void LaunchOperation(bool network)
         {
-            var session=network?room.Operation:OperationView.CreateTraining(Ghost,expert,briefing:true);
+            var descriptor=OperationCatalog.Get(network?room.SelectedOperation:selectedOperation);
+            var session=network?room.Operation:descriptor.Module.Train(Ghost,expert);
             if(session==null)return;
             Base(ScreenId.Operation,Ghost?ghostWallpaper:aegisWallpaper);
             inNetworkOperation=network;
             var panel=Box(surface,"operation-host");
             Action<bool> finish=won=>{
                 if(won)Wins++;
-                Record((network?"LAN":"Entrenamiento")+" · "+(won?"Victoria de ":"Resultado favorable al rival de ")+Faction);
+                Record((network?"LAN":"Entrenamiento")+" · "+descriptor.Title+" · "+
+                    (won?"Victoria de ":"Resultado favorable al rival de ")+Faction);
                 unread=true;
                 inNetworkOperation=false;
                 if(network)room.Operation?.Dispose();
                 trainingShortcut=false;ShowDesktop();if(network)OpenApp(0);
             };
             Action<string> cue=id=>Sound(id=="win"?"victory":id=="lose"?"defeat":id);
-            operation=new BriefedOperationScreen(panel,OperationCatalog.Rounds[0],session,Ghost,reduced,
+            operation=new BriefedOperationScreen(panel,descriptor,session,Ghost,reduced,
                 !network,Ghost?ghostEmblem:aegisEmblem,finish,cue,()=>{
                     if(network)room.Cancel();
                     else { trainingShortcut=false;ShowDesktop();OpenApp(0); }
