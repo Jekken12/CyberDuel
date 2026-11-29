@@ -1,0 +1,5 @@
+{
+    "name": "CyberDuel.Operations.PlayTests",
+    "references": ["CyberDuel.Operations", "CyberDuel.Networking"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

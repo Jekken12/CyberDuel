@@ -1,0 +1,5 @@
+{
+    "name": "CyberDuel.Networking",
+    "rootNamespace": "CyberDuel.V4",
+    "references": ["CyberDuel.Operations", "Unity.Netcode.Runtime", "Unity.Collections"]
+}

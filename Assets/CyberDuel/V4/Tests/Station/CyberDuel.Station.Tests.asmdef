@@ -1,0 +1,5 @@
+{
+    "name":"CyberDuel.Station.Tests",
+    "references":["CyberDuel.Shell","CyberDuel.Operations"],
+    "optionalUnityReferences":["TestAssemblies"]
+}

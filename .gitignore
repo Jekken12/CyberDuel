@@ -22,3 +22,16 @@
 *.tmp
 Thumbs.db
 .DS_Store
+
+# Local credentials and sensitive participant data
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.key
+*.pem
+*.keystore
+/PrivateData/
+/Biometrics/
+__pycache__/

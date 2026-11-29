@@ -1,0 +1,7 @@
+{
+    "name": "CyberDuel.Networking.Tests",
+    "rootNamespace": "CyberDuel.V4.Tests",
+    "references": ["CyberDuel.Networking", "CyberDuel.Operations"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

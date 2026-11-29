@@ -1,0 +1,133 @@
+.op-root {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0; flex-direction: column;
+    --surface: rgb(23,25,32); --alt: rgb(31,33,42); --line: rgb(54,56,69);
+    --ink: rgb(239,238,241); --muted: rgb(177,175,191); --accent: rgb(255,148,127);
+    --button: rgb(255,170,147); --deep: rgb(45,22,23); --select: rgb(66,42,43);
+    background-color: rgba(16,17,24,0.97); color: var(--ink); font-size: 23px;
+    align-items: stretch; justify-content: flex-start; overflow: hidden;
+}
+.op-aegis {
+    --surface: rgb(238,244,245); --alt: rgb(222,232,234); --line: rgb(186,203,206);
+    --ink: rgb(24,45,53); --muted: rgb(68,95,103); --accent: rgb(0,102,105);
+    --button: rgb(80,219,197); --deep: rgb(9,40,44); --select: rgb(204,233,228);
+    background-color: rgba(223,234,235,0.97);
+}
+.op-root Label { margin: 0; padding: 0; color: var(--ink); }
+.op-top {
+    height: 76px; flex-shrink: 0; flex-direction: row; justify-content: space-between; align-items: center;
+    padding-left: 5%; padding-right: 5%; background-color: var(--surface); border-bottom-width: 1px; border-bottom-color: var(--line);
+}
+.op-row, .op-file-head, .op-command-foot, .op-award { flex-direction: row; align-items: center; }
+.op-nav-icon { width: 29px; height: 29px; margin-right: 14px; -unity-background-image-tint-color: var(--accent); }
+.op-small-icon { width: 22px; height: 22px; margin-right: 8px; }
+.op-brand { font-size: 22px; -unity-font-style: bold; letter-spacing: 2px; }
+.op-root .op-breadcrumb { margin-left: 28px; padding-left: 26px; border-left-width: 1px; border-left-color: var(--line); color: var(--muted); font-size: 16px; letter-spacing: 1px; }
+.op-root .op-mode { margin-right: 20px; color: var(--muted); font-size: 15px; letter-spacing: 1px; }
+.op-root Button {
+    min-height: 42px; margin: 0; padding-left: 18px; padding-right: 18px; border-radius: 6px;
+    border-width: 1px; border-color: var(--line); font-size: 19px; -unity-text-align: middle-center;
+    background-color: var(--alt); background-image: none; color: var(--ink);
+}
+.op-root Button:hover { background-color: var(--select); border-color: var(--accent); }
+.op-root Button:active { opacity: 0.78; }
+.op-root Button:disabled { opacity: 0.52; }
+.op-root Button:focus { border-color: var(--accent); }
+.op-root .op-primary { min-height: 54px; margin-top: 15px; background-color: var(--button); border-color: var(--button); color: var(--deep); -unity-font-style: bold; }
+.op-root .op-primary:hover { background-color: white; color: var(--deep); }
+.op-main { flex-grow: 1; flex-shrink: 1; min-height: 0; padding: 2% 5% 2% 5%; }
+.op-head { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 22px; flex-shrink: 0; }
+.op-head-title { flex-grow: 1; min-width: 0; padding-right: 25px; }
+.op-root .op-kicker { color: var(--accent); font-size: 16px; -unity-font-style: bold; letter-spacing: 2px; }
+.op-root .op-title { margin-top: 3px; margin-bottom: 5px; font-size: 53px; -unity-font-style: bold; }
+.op-root .op-intro { color: var(--muted); font-size: 22px; white-space: normal; }
+.op-timer { min-width: 205px; border-left-width: 2px; border-left-color: var(--accent); padding-left: 22px; }
+.op-clock { font-size: 40px; -unity-font-style: bold; }
+.op-track { background-color: var(--line); height: 4px; border-radius: 2px; overflow: hidden; }
+.op-progress { background-color: var(--accent); height: 100%; }
+.op-body { flex-grow: 1; flex-shrink: 1; min-height: 0; flex-direction: row; }
+.op-browser, .op-package, .op-console, .op-monitor {
+    min-width: 0; min-height: 0; background-color: var(--surface); border-color: var(--line);
+    border-width: 1px; border-radius: 10px; overflow: hidden;
+}
+.op-browser, .op-console { flex-grow: 1.46; flex-basis: 0; margin-right: 20px; }
+.op-package, .op-monitor { flex-grow: 1; flex-basis: 0; }
+.op-pane-head { padding: 18px 25px; border-bottom-width: 1px; border-bottom-color: var(--line); flex-shrink: 0; }
+.op-root .op-subtitle { font-size: 29px; -unity-font-style: bold; }
+.op-root .op-path { color: var(--muted); font-size: 17px; margin-top: 5px; }
+.op-root .op-caption { color: var(--muted); font-size: 17px; white-space: normal; }
+.op-scroll { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.op-grid { flex-direction: row; flex-wrap: wrap; padding: 15px; align-content: flex-start; }
+.op-file {
+    width: 31.1%; flex-shrink: 0; margin: 0.9%; padding: 12px 15px; border-radius: 7px;
+    border-width: 1px; border-color: var(--line); background-color: var(--alt);
+}
+.op-file:hover, .op-file:focus { border-color: var(--accent); }
+.op-file.op-selected { border-color: var(--accent); background-color: var(--select); }
+.op-file.op-packed { opacity: 0.62; }
+.op-file-head { align-items: flex-start; justify-content: space-between; margin-bottom: 5px; }
+.op-file-icon { width: 58px; height: 58px; }
+.op-root .op-size { font-size: 16px; color: var(--muted); }
+.op-filename, .op-inspect-name { font-size: 23px; -unity-font-style: bold; }
+.op-inspector, .op-foot, .op-command-foot { flex-direction: row; align-items: center; justify-content: space-between; }
+.op-inspector { flex-shrink: 0; padding: 14px 24px; border-top-width: 1px; border-top-color: var(--line); }
+.op-status { flex-grow: 1; min-width: 0; }
+.op-root .op-slot {
+    flex-direction: row; align-items: center; margin: 8px 16px 0 16px; padding: 10px 12px;
+    min-height: 67px; border-width: 1px; border-color: var(--line); border-radius: 5px;
+}
+.op-slot.op-filled { background-color: var(--alt); }
+.op-slot-index { min-width: 44px; font-size: 22px; color: var(--accent); }
+.op-slot-lines { flex-grow: 1; min-width: 0; }
+.op-slot-clue { font-size: 19px; -unity-font-style: bold; white-space: normal; }
+.op-root .op-slot-name { color: var(--muted); font-size: 16px; }
+.op-root .op-remove { min-height: 31px; font-size: 15px; padding: 2px 7px; margin-left: 5px; }
+.op-shipping { flex-shrink: 0; padding: 10px 20px 17px 20px; }
+.op-trash { flex-direction: row; align-items: center; justify-content: center; min-height: 35px; margin-bottom: 8px; background-color: var(--alt); border-radius: 4px; }
+.op-shipping .op-track { margin-top: 7px; }
+.op-root .op-droppable { border-color: var(--accent); border-width: 2px; }
+.op-drag { position: absolute; padding: 8px 15px; border-radius: 5px; background-color: var(--surface); border-width: 1px; border-color: var(--accent); }
+.op-foot { margin-top: 17px; flex-shrink: 0; }
+.op-status-text { font-size: 20px; white-space: normal; }
+.op-console { background-color: rgb(14,30,36); border-color: rgb(28,55,62); }
+.op-console-head { flex-direction: row; align-items: center; justify-content: space-between; height: 65px; padding: 0 24px; background-color: rgb(28,49,58); }
+.op-console .op-console-title { color: rgb(232,246,244); font-size: 24px; -unity-font-style: bold; }
+.op-console .op-path, .op-console .op-console-note { color: rgb(150,186,189); font-size: 17px; }
+.op-transcript { flex-grow: 1; flex-shrink: 1; min-height: 0; padding: 24px 28px; overflow: hidden; }
+.op-console .op-console-kicker { color: rgb(122,215,194); font-size: 16px; letter-spacing: 1px; }
+.op-console .op-history { color: rgb(188,212,213); font-size: 19px; margin-top: 12px; white-space: normal; }
+.op-entry { padding: 20px 28px 23px 28px; border-top-width: 1px; border-color: rgb(49,72,80); }
+.op-console .op-target { color: rgb(236,245,246); margin: 5px 0 15px 0; font-size: 34px; }
+.op-prompt { flex-direction: row; align-items: center; padding: 8px 14px; min-height: 52px; background-color: rgb(8,21,28); border-color: rgb(63,107,109); border-width: 1px; border-radius: 5px; }
+.op-console .op-caret { color: rgb(105,225,193); margin-right: 8px; font-size: 29px; }
+.op-input { margin: 0; flex-grow: 1; min-width: 0; }
+.op-input .unity-base-text-field__input {
+    color: white; font-size: 23px; background-image: none; background-color: transparent;
+    border-width: 0; padding: 0; --unity-cursor-color: rgb(130,244,198);
+}
+.op-command-foot { margin-top: 13px; }
+.op-root .op-console-button { background-color: rgb(68,121,116); color: white; border-color: rgb(80,138,130); }
+.op-checks { padding: 8px 20px; flex-grow: 1; justify-content: center; }
+.op-check { flex-direction: row; align-items: center; min-height: 54px; border-bottom-width: 1px; border-color: var(--line); padding: 4px 8px; }
+.op-current-check { background-color: var(--select); border-radius: 4px; }
+.op-root .op-check-index { font-size: 17px; color: var(--accent); margin-right: 15px; }
+.op-check-name { flex-grow: 1; font-size: 21px; }
+.op-root .op-check-state { color: var(--muted); font-size: 16px; }
+.op-metrics, .op-score-row { flex-direction: row; margin: 8px 22px; }
+.op-metric { flex-grow: 1; background-color: var(--alt); padding: 9px 15px; margin-right: 5px; }
+.op-stat-value { font-size: 28px; -unity-font-style: bold; }
+.op-root .op-penalty { margin: 6px 22px 20px 22px; font-size: 17px; color: var(--muted); white-space: normal; }
+.op-modal { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(9,16,24,0.72); align-items: center; justify-content: center; }
+.op-dialog { min-width: 525px; padding: 35px; border-radius: 10px; background-color: var(--surface); border-width: 1px; border-color: var(--line); }
+.op-dialog .op-row { margin-top: 18px; }
+.op-dialog .op-primary { margin: 0 0 0 12px; min-height: 42px; }
+.op-interrupt { position: absolute; right: 5%; top: 8%; flex-direction: row; align-items: center; background-color: var(--surface); border-color: var(--accent); border-width: 1px; padding: 12px; border-radius: 6px; }
+.op-interrupt Button { margin-left: 15px; }
+.op-noise { position: absolute; left: 2%; bottom: 0; width: 30%; height: 12%; opacity: 0.12; -unity-background-scale-mode: scale-and-crop; }
+.op-result { align-self: center; justify-content: center; margin-top: auto; margin-bottom: auto; width: 76%; max-width: 1100px; padding: 48px; border-color: var(--line); border-width: 1px; border-top-width: 3px; border-top-color: var(--accent); border-radius: 10px; background-color: var(--surface); }
+.op-root .op-award { margin-top: 25px; }
+.op-medal { width: 40px; height: 40px; margin-right: 12px; }
+.op-root .op-award-name { color: var(--accent); font-size: 19px; -unity-font-style: bold; }
+.op-score-row { margin: 22px 0; padding: 15px 4px; background-color: var(--alt); }
+.op-stat { flex-grow: 1; padding: 0 18px; }
+.op-root .op-lesson { margin: 6px 0 14px 0; font-size: 22px; white-space: normal; }
+.op-result .op-primary { align-self: flex-start; }

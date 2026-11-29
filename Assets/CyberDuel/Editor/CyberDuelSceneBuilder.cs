@@ -45,8 +45,9 @@ namespace CyberDuel.Editor
             BuildHud(reactor);
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new InvalidOperationException("Unity no pudo guardar " + ScenePath);
-            var otherScenes = EditorBuildSettings.scenes.Where(item => item.path != ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(otherScenes).ToArray();
+            var scenes = EditorBuildSettings.scenes;
+            if (!scenes.Any(item => item.path == ScenePath))
+                EditorBuildSettings.scenes = scenes.Concat(new[] { new EditorBuildSettingsScene(ScenePath, true) }).ToArray();
             AssetDatabase.SaveAssets();
             Debug.Log("Cyber Duel · escena guardada en " + ScenePath);
         }

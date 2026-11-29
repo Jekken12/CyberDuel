@@ -1,0 +1,6 @@
+{
+    "name": "CyberDuel.Operations.EditTests",
+    "references": ["CyberDuel.Operations"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

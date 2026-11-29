@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/ProtocoloCero.unity
+    guid: ff79897bf408fe8479acc3084050ad00
+  - enabled: 1
     path: Assets/Scenes/DuelArena.unity
     guid: fa28bc9b02b8bdb4cb1866c895deb4d4
   - enabled: 1

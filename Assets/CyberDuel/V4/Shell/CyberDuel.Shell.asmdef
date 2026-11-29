@@ -1,0 +1,10 @@
+{
+    "name": "CyberDuel.Shell",
+    "rootNamespace": "CyberDuel.V4",
+    "references": [
+        "CyberDuel.Runtime",
+        "CyberDuel.Operations",
+        "CyberDuel.Networking",
+        "Unity.InputSystem"
+    ]
+}
