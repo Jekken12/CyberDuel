@@ -1,0 +1,6 @@
+{
+    "name": "CyberDuel.Tests",
+    "rootNamespace": "CyberDuel.Tests",
+    "references": ["CyberDuel.Runtime", "Unity.InputSystem", "UnityEngine.UI"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

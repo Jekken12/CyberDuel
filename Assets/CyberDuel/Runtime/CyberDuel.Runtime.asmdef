@@ -1,0 +1,5 @@
+{
+    "name": "CyberDuel.Runtime",
+    "rootNamespace": "CyberDuel",
+    "references": ["Unity.InputSystem", "UnityEngine.UI"]
+}
