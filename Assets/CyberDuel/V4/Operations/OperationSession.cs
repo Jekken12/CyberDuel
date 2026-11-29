@@ -6,7 +6,8 @@ namespace CyberDuel.V4
     {
         InsertFile, RemoveFile, SubmitPackage, Type, Backspace, SubmitDefense,
         Jam, Counter, SwapSlots, Concede, ReadyForRound,
-        FirewallSend, FirewallAllow, FirewallInspect, FirewallBlock
+        FirewallSend, FirewallAllow, FirewallInspect, FirewallBlock,
+        DataDamage, DataDecoy, DataShuffle, DataRepair, DataPlace, DataRemove, DataShield, DataVerify
     }
 
     [Serializable]
@@ -25,8 +26,8 @@ namespace CyberDuel.V4
     }
 
     public enum OperationPhase { Live, Transfer, Finished }
-    public enum OperationOutcome { None, DefenseReady, PackageArrived, AttackTimedOut, Disconnected, Conceded, ServerDown, ServerSurvived }
-    public enum OperationKind { Delivery, Firewall }
+    public enum OperationOutcome { None, DefenseReady, PackageArrived, AttackTimedOut, Disconnected, Conceded, ServerDown, ServerSurvived, IntegrityRestored, IntegrityTimedOut }
+    public enum OperationKind { Delivery, Firewall, Data }
     public enum RoundStage { Playing, Instructions, Countdown }
 
     // Wire state contains the referee's decisions. Only the host constructs or mutates it.
@@ -59,14 +60,16 @@ namespace CyberDuel.V4
         public long ghostNoiseUntil;
         public long aegisNoiseUntil;
         public FirewallState firewall;
+        public DataState data;
         public int Points => 100 - errors * 5;
         public int Accuracy => typed == 0 ? 100 : (typed - errors) * 100 / typed;
 
         public OperationState ForViewer(bool ghost)
         {
-            if (kind != OperationKind.Firewall || ghost) return this;
+            if (ghost || (kind != OperationKind.Firewall && kind != OperationKind.Data)) return this;
             var copy = (OperationState)MemberwiseClone();
-            copy.firewall = firewall.ForDefender();
+            if (kind == OperationKind.Firewall) copy.firewall = firewall.ForDefender();
+            else copy.data = data.ForDefender();
             return copy;
         }
     }

@@ -117,7 +117,7 @@ namespace CyberDuel.V4.Tests
             }
         }
 
-        private static void Capture(VisualElement root, RenderTexture frame, string name)
+        internal static void Capture(VisualElement root, RenderTexture frame, string name, string directory = "Logs/FirewallReview")
         {
             var utility = typeof(UIDocument).Assembly.GetType("UnityEngine.UIElements.UIElementsRuntimeUtility", true);
             const BindingFlags flags = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -130,8 +130,8 @@ namespace CyberDuel.V4.Tests
                 RenderTexture.active = frame;
                 pixels.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
                 pixels.Apply();
-                Directory.CreateDirectory("Logs/FirewallReview");
-                File.WriteAllBytes("Logs/FirewallReview/" + name + ".png", pixels.EncodeToPNG());
+                Directory.CreateDirectory(directory);
+                File.WriteAllBytes(Path.Combine(directory, name + ".png"), pixels.EncodeToPNG());
             }
             finally
             {

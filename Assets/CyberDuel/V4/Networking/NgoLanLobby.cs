@@ -13,8 +13,9 @@ namespace CyberDuel.V4
     public sealed class NgoLanLobby : ILanLobby
     {
         private const string Channel = "CyberDuel.V4.Lan";
-        private const int MaxMessageChars = 2800;
-        private const byte Protocol = 2;
+        private const int MaxMessageBytes = 5500;
+        private const byte Protocol = 3;
+        private static readonly UTF8Encoding WireEncoding = new(false, true);
         private enum MessageKind { Lobby, Ready, Snapshot, Intent, Done }
 
         [Serializable]
@@ -254,10 +255,11 @@ namespace CyberDuel.V4
         private void Send(ulong destination, Message message)
         {
             if (manager == null || !manager.IsListening) return;
-            string json = JsonUtility.ToJson(message);
-            if (json.Length > MaxMessageChars) return;
-            using var writer = new FastBufferWriter(sizeof(int) + json.Length * sizeof(char), Allocator.Temp);
-            writer.WriteValueSafe(json);
+            byte[] payload = WireEncoding.GetBytes(JsonUtility.ToJson(message));
+            if (payload.Length > MaxMessageBytes) return;
+            using var writer = new FastBufferWriter(sizeof(int) + payload.Length, Allocator.Temp);
+            writer.WriteValueSafe(payload.Length);
+            writer.WriteBytesSafe(payload);
             manager.CustomMessagingManager.SendNamedMessage(Channel, destination, writer,
                 NetworkDelivery.ReliableFragmentedSequenced);
         }
@@ -265,17 +267,16 @@ namespace CyberDuel.V4
         private void Receive(ulong sender, FastBufferReader reader)
         {
             if (IsHost ? !BothPresent || sender != peer : sender != NetworkManager.ServerClientId) return;
-            int start = reader.Position;
-            int available = reader.Length - start;
-            if (available < sizeof(int) || available > sizeof(int) + MaxMessageChars * sizeof(char)) return;
+            int available = reader.Length - reader.Position;
+            if (available < sizeof(int) || available > sizeof(int) + MaxMessageBytes) return;
             Message message;
             try
             {
                 reader.ReadValueSafe(out int length);
-                if (length <= 0 || length > MaxMessageChars || available != sizeof(int) + length * sizeof(char)) return;
-                reader.Seek(start);
-                reader.ReadValueSafe(out string json);
-                message = JsonUtility.FromJson<Message>(json);
+                if (length <= 0 || length > MaxMessageBytes || available != sizeof(int) + length) return;
+                var payload = new byte[length];
+                reader.ReadBytesSafe(ref payload, length);
+                message = JsonUtility.FromJson<Message>(WireEncoding.GetString(payload));
             }
             catch (Exception ex) when (ex is OverflowException || ex is ArgumentException) { return; }
             if (message == null) return;

@@ -8,6 +8,8 @@ Los comandos de Malware Delivery alimentan un intérprete cerrado de reglas de j
 
 Los paquetes de Firewall Siege son registros de juego en memoria. Sus tres rutas, señales y sellos son ficticios. La LAN transmite intenciones y estados de la ronda entre los jugadores.
 
+Data Corruption calcula SHA-256 real en el Host de Unity sobre bytes de demostración en memoria. La huella verifica la integridad del archivo de esa ronda. La integración con FastAPI queda para una etapa posterior.
+
 ## Límites de confianza
 
 | Frontera | Dato aceptado | Decisión |

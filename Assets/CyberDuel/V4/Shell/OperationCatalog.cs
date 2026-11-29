@@ -36,6 +36,15 @@ namespace CyberDuel.V4
             new FirewallView(host, ghost, completed, sound, reduced, session);
     }
 
+    public sealed class DataModule : IOperationModule
+    {
+        public string Id => "data";
+        public IOperationSession Train(bool ghost, bool expert) => new DataTrainingSession(ghost, expert);
+        public IOperationScreen Create(VisualElement host, bool ghost, bool expert, Action<bool> completed,
+            Action<string> sound, bool reduced, IOperationSession session) =>
+            new DataView(host, ghost, completed, sound, reduced, session);
+    }
+
     public sealed class OperationDescriptor
     {
         public readonly string Id, Title, Brief, Sprite;
@@ -70,12 +79,25 @@ namespace CyberDuel.V4
                         ("send", "Envía amenazas y mezcla señuelos con tráfico legítimo."),
                         ("activity", "Administra la energía y observa qué paquetes fueron bloqueados o recibidos.")))),
             new OperationDescriptor("crypto","Crypto Lockdown","Circuito de recuperación autorizada.","Media/Crypto/06"),
-            new OperationDescriptor("data","Data Corruption","Reconstrucción y validación de bloques.","Media/Hardware/07"),
+            new OperationDescriptor("data","Data Corruption","Reconstrucción de un archivo virtual y verificación SHA-256.",
+                "Media/Hardware/07",new DataModule(),new OperationBriefing(
+                    new RoleBriefing("Reconstruye el archivo y verifica su integridad antes del cierre.",
+                        ("layout-grid", "Empareja tramo y clave corta. Arrastra cada fragmento a su ranura en orden."),
+                        ("shield-check", "Restaura los fragmentos dañados y protege temporalmente los encajados."),
+                        ("fingerprint", "Comprueba SHA-256 cuando llenes el contenedor. Si no coincide, pierdes tiempo.")),
+                    new RoleBriefing("Impide la reconstrucción hasta que termine el tiempo.",
+                        ("file-text", "Selecciona un bloque original y elige Corromper, Señuelo o Desordenar."),
+                        ("activity", "La energía se regenera. Solo puedes usar cada alteración una vez por bloque."),
+                        ("clock", "Los bloques protegidos resisten el sabotaje. Cambia de objetivo y administra el tiempo.")))),
             new OperationDescriptor("blackout","System Blackout","Rutas y relaciones de confianza.","Media/Hardware/08")
         });
 
-        public static OperationDescriptor Get(OperationKind kind) =>
-            kind == OperationKind.Firewall ? Rounds[1] : Rounds[0];
+        public static OperationDescriptor Get(OperationKind kind) => kind switch
+        {
+            OperationKind.Firewall => Rounds[1],
+            OperationKind.Data => Rounds[3],
+            _ => Rounds[0]
+        };
     }
 
     // Contract for the eventual five-module match. A void round keeps its slot for replay.

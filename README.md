@@ -55,7 +55,7 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 1. Inicia el juego y selecciona **Entrenamiento** o **Iniciar operación**.
 2. Accede como visitante con un alias de 2 a 20 caracteres.
 3. Selecciona AEGIS o GHOST.
-4. Abre **Trabajo**, selecciona una operación y dificultad e inicia el entrenamiento. La Release v0.4.0-demo solo ofrece Malware Delivery. Firewall Siege está en la rama `develop`.
+4. Abre **Trabajo**, selecciona una operación y dificultad e inicia el entrenamiento. La Release v0.4.0-demo solo ofrece Malware Delivery. Firewall Siege y Data Corruption están en `develop`.
 5. Lee las instrucciones y espera la cuenta regresiva. Puedes pulsar **Estoy listo** para adelantarla.
 6. Juega contra el rival automatizado. Al finalizar, revisa el resultado y la explicación educativa. El botón **Ayuda** permite consultar las instrucciones durante el entrenamiento.
 
@@ -73,6 +73,10 @@ Cada ronda válida concede una estrella al ganador. En Principiante, las instruc
 ### Firewall Siege (develop)
 
 GHOST combina cinco clases de paquetes virtuales entre ambas dificultades, elige rutas y administra su energía. AEGIS observa el tráfico enviado y arrastra cada paquete a **Permitir**, **Inspeccionar** o **Bloquear**. GHOST gana si la integridad llega a cero. AEGIS gana si el servidor sigue operativo al cabo de 45 segundos. Consulta [reglas, controles y pruebas](Docs/FIREWALL.md).
+
+### Data Corruption (develop)
+
+GHOST altera y desordena bloques virtuales y agrega señuelos. AEGIS restaura fragmentos, compara sus pistas y los arrastra al contenedor. El Host verifica con SHA-256 real que el archivo coincida antes de los 60 segundos. Consulta las [reglas y los controles](Docs/DATA.md).
 
 ### Multijugador LAN (dos computadoras)
 
@@ -123,10 +127,10 @@ Consulta la [guía técnica LAN](Docs/NETWORK.md) para más información.
 | Malware Delivery | Envío de archivos virtuales contra defensa mediante comandos | Protección y cuarentena | Jugable |
 | Firewall Siege | Tráfico virtual en tres rutas contra inspección y filtrado defensivo | Redes y firewall | Jugable en `develop` |
 | Crypto Lockdown | Construcción de circuitos de bloqueo y recuperación autorizada | Cifrado y claves | Planificado |
-| Data Corruption | Alteración simulada y reconstrucción de bloques | Integridad y SHA-256 | Planificado |
+| Data Corruption | Sabotaje y reconstrucción de un archivo virtual | Integridad y SHA-256 real | Jugable en `develop` |
 | System Blackout | Interrupción simulada de nodos y recuperación de rutas | Confianza y disponibilidad | Planificado |
 
-El formato final contempla cinco rondas y una estrella por ronda ganada. La Release v0.4.0-demo contiene Malware Delivery. En `develop` se puede jugar Malware Delivery o Firewall Siege como rondas independientes.
+El formato final contempla cinco rondas y una estrella por ronda ganada. La Release v0.4.0-demo contiene Malware Delivery. En `develop`, Malware Delivery, Firewall Siege y Data Corruption son rondas independientes.
 
 ## Tecnologías
 
@@ -267,6 +271,7 @@ Para ejecutar las pruebas desde Unity, abre **Window → General → Test Runner
 
 - [Guía de la versión V4](Docs/V4.md)
 - [Reglas y pruebas de Firewall Siege](Docs/FIREWALL.md)
+- [Reconstrucción y verificación de Data Corruption](Docs/DATA.md)
 - [Arquitectura y conexión LAN](Docs/NETWORK.md)
 - [Distribución de tareas](Docs/TASKS.md)
 - [Créditos y licencias de recursos](Docs/ASSET_CREDITS.md)

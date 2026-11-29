@@ -45,6 +45,7 @@ namespace CyberDuel.V4
             {
                 OperationKind.Delivery => new MalwareReferee(seed, expert, ghostCharge, aegisCharge),
                 OperationKind.Firewall => new FirewallReferee(seed, expert),
+                OperationKind.Data => new DataReferee(seed, expert),
                 _ => throw new ArgumentOutOfRangeException(nameof(kind))
             };
             return new NetworkOperation(ghost, referee, null, null, onRelease, briefing);
@@ -100,6 +101,7 @@ namespace CyberDuel.V4
                 return false;
 
             if (state.kind == OperationKind.Firewall) return ValidFirewall(state);
+            if (state.kind == OperationKind.Data) return ValidData(state);
             if (manifest == null || state.slots == null || state.slots.Length != manifest.Order.Length ||
                 state.entry == null || state.entry.Length > 48 || state.commandsDone < 0 ||
                 state.commandsDone > manifest.Commands.Length ||
@@ -133,6 +135,48 @@ namespace CyberDuel.V4
             packet.payload >= -1 && packet.payload <= (int)FirewallPayload.Intense &&
             packet.sent >= 0 && packet.arrival > packet.sent && packet.seal >= 0 && packet.seal <= 3 &&
             Enum.IsDefined(typeof(FirewallClue), packet.clue) && Enum.IsDefined(typeof(FirewallVerdict), packet.verdict);
+
+        private static bool ValidData(OperationState state)
+        {
+            var board = state.data;
+            int count = DataRules.For(state.expert).Slots;
+            if (board?.fragments == null || board.slots?.Length != count || board.clues?.Length != count ||
+                board.fragments.Length < count || board.fragments.Length > DataRules.MaxFragments ||
+                !float.IsFinite(board.energy) || board.energy < 0 || board.energy > DataRules.MaxEnergy ||
+                state.nowMs > state.deadlineMs || board.mistakes < 0 || board.attempts < board.mistakes ||
+                !ValidHash(board.originalHash) || board.rebuiltHash == null ||
+                (board.attempts == 0 ? board.rebuiltHash.Length != 0 : !ValidHash(board.rebuiltHash))) return false;
+            int visibleIds = 0;
+            foreach (var fragment in board.fragments)
+            {
+                if (fragment.id <= 0 || fragment.id > DataRules.MaxFragments || fragment.trace < 0 || fragment.trace >= count ||
+                    fragment.bytes?.Length != DataRules.BlockLength || fragment.repairAt < 0 || fragment.shieldUntil < 0) return false;
+                foreach (char c in fragment.bytes)
+                    if (!(c >= '2' && c <= '9') && !(c >= 'A' && c <= 'Z')) return false;
+                int bit = 1 << fragment.id;
+                if ((visibleIds & bit) != 0) return false;
+                visibleIds |= bit;
+            }
+            int placed = 0;
+            for (int i = 0; i < count; i++)
+            {
+                int id = board.slots[i];
+                if (board.clues[i] < 0 || board.clues[i] >= 97 || id < 0 || id > DataRules.MaxFragments) return false;
+                if (id == 0) continue;
+                int bit = 1 << id;
+                if ((visibleIds & bit) == 0 || (placed & bit) != 0) return false;
+                placed |= bit;
+            }
+            return true;
+        }
+
+        private static bool ValidHash(string value)
+        {
+            if (value?.Length != 64) return false;
+            foreach (char c in value)
+                if (!(c >= '0' && c <= '9') && !(c >= 'A' && c <= 'F')) return false;
+            return true;
+        }
 
         public void PeerLeft()
         {

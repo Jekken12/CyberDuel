@@ -4,7 +4,7 @@
 
 `LanRoom` conecta la carpeta Trabajo con un proveedor `ILanLobby`. Los controles consultan `Available`, `Active`, `BothPresent`, `Connected`, `LocalReady` y `PeerReady`. `Changed` indica que deben volver a leer los datos. `Started` entrega una operación a través de `Operation` cuando el servidor ha confirmado a ambos participantes.
 
-`IOperationSession` es el límite entre la interfaz y los árbitros de Malware Delivery y Firewall Siege. La vista manda un `OperationIntent` y lee un `OperationState`. El Host usa un reloj monotónico y el árbitro que corresponde a la operación anunciada en sala. El cliente recibe copias del estado; AEGIS recibe pistas y sellos revelados en Firewall Siege, sin incluir la clase oculta del paquete. El entrenamiento usa los mismos árbitros con una sesión local.
+`IOperationSession` es el límite entre la interfaz y los árbitros de Malware Delivery, Firewall Siege y Data Corruption. La vista manda un `OperationIntent` y lee un `OperationState`. El Host usa un reloj monotónico y el árbitro que corresponde a la operación anunciada en sala. En Firewall Siege y Data Corruption, AEGIS recibe pistas sin incluir la clase oculta del paquete o del fragmento. Los hashes y el resultado de Data Corruption provienen del árbitro del Host. El entrenamiento usa los mismos árbitros con una sesión local.
 
 ## Flujo de una sala
 
@@ -17,7 +17,7 @@
 | Jugar | El cliente envía intenciones. El Host usa su propio reloj y catálogo. A la llegada del paquete o vencimiento se resuelve el límite temporal antes de procesar las acciones recibidas en ese mismo milisegundo. |
 | Perder conexión | La sala informa la pérdida de enlace. En una operación activa, el Host puede adjudicar abandono del cliente. Ante la pérdida del Host sin desenlace confirmado, el cliente abandona la sesión sin adjudicar una victoria. |
 
-La LAN usa Netcode for GameObjects 2.13.3 sobre Unity Transport 6.6.0 y conexión directa por IPv4. Funciona sin servicios de Internet. El puerto predeterminado es **UDP 7777**. El protocolo de `develop` requiere la misma versión en ambos equipos y no se conecta a la Release v0.4.0-demo. El descubrimiento automático y las salas privadas de Internet quedan pendientes.
+La LAN usa Netcode for GameObjects 2.13.3 sobre Unity Transport 6.6.0 y conexión directa por IPv4. Funciona sin servicios de Internet. El puerto predeterminado es **UDP 7777**. El protocolo de Data Corruption requiere la misma versión de desarrollo en ambos equipos. Los estados viajan como JSON UTF-8 con un límite de 5500 bytes por mensaje. El descubrimiento automático y las salas privadas de Internet quedan pendientes.
 
 ## Verificación para la exposición
 

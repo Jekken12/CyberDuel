@@ -178,10 +178,11 @@ namespace CyberDuel.V4
             Text(p,"OPERACIONES  /  "+Faction,"eyebrow");Text(p,"Trabajo","h2");
             var kind=room.Active && (room.IsHost || room.Connected)?room.SelectedOperation:selectedOperation;
             var selection=Box(p,"row");
-            foreach(var choice in new[]{OperationKind.Delivery,OperationKind.Firewall})
+            foreach(var choice in new[]{OperationKind.Delivery,OperationKind.Firewall,OperationKind.Data})
             {
                 var option=OperationCatalog.Get(choice);
-                ActionButton(selection,"select-"+option.Id,option.Title,choice==OperationKind.Firewall?"shield":"crosshair",
+                ActionButton(selection,"select-"+option.Id,option.Title,
+                    choice==OperationKind.Data?"fingerprint":choice==OperationKind.Firewall?"shield":"crosshair",
                     ()=>{selectedOperation=choice;WorkFolder();},kind==choice?"chip-on":"chip").SetEnabled(!room.Active);
             }
             var descriptor=OperationCatalog.Get(kind);
