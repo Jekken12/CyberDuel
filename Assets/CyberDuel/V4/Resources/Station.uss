@@ -48,6 +48,9 @@
 .services {flex-direction:row;flex-wrap:wrap;margin:6px 0 16px 0;}
 .service {width:50%;flex-direction:row;align-items:center;min-height:47px;}
 .service .glyph {margin-right:10px;}
+.identity-actions {flex-direction:row;flex-wrap:wrap;margin:6px 0 9px 0;}
+.identity-actions .action {flex-shrink:0;margin:0 6px 6px 0;}
+.identity-actions .button-text {font-size:17px;}
 .boot-card {position:absolute;bottom:9%;left:7%;width:620px;}
 .track {height:5px;background-color:rgb(42,69,82);margin-bottom:18px;}
 .track-fill {height:100%;background-color:rgb(131,238,209);}

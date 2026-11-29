@@ -35,3 +35,11 @@ Thumbs.db
 /PrivateData/
 /Biometrics/
 __pycache__/
+.venv/
+.pytest_cache/
+/infra/private/
+/backend/private/
+*.dump
+*.db
+*.db-journal
+*.sqlite3

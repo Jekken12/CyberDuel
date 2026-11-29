@@ -25,8 +25,7 @@ namespace CyberDuel.V4
             osConnection=Text(status,room.Connected?"Sala LAN":"Sesión local","status-text");
             ActionButton(status,"notifications","","bell",()=>OpenApp(7),"icon-button").tooltip="Notificaciones";
             osClock=Text(status,DateTime.Now.ToString("HH:mm"),"clock");
-            ActionButton(status,"logout","","power",()=>{var c=Modal("Cerrar sesión");Text(c,"Se perderán el historial y los resultados de este visitante.","paragraph");
-                ActionButton(c,"confirm-logout","Cerrar sesión","power",()=>{Alias="";Wins=0;sessionNumber=0;activity.Clear();ShowMenu();},"primary");},"icon-button").tooltip="Cerrar sesión";
+            ActionButton(status,"logout","","power",ConfirmIdentityLogout,"icon-button").tooltip="Cerrar sesión";
 
             var desktop=Box(surface,"desktop-body");
             Credential(desktop);
@@ -53,12 +52,15 @@ namespace CyberDuel.V4
         void Credential(VisualElement parent)
         {
             var id=Box(parent,"credential"); var hdr=Box(id,"row-between");
-            Text(hdr,Ghost?"IDENTIDAD CLANDESTINA":"CREDENCIAL DE SEGURIDAD","eyebrow");Text(hdr,GuestId,"id-number");
-            var person=Box(id,"person"); var avatar=Box(person,"avatar"); Icon(avatar,"user-round",37);
+            Text(hdr,Ghost?"IDENTIDAD CLANDESTINA":"CREDENCIAL DE SEGURIDAD","eyebrow");Text(hdr,OperatorId,"id-number").name="operator-id";
+            var person=Box(id,"person"); var avatar=Box(person,"avatar"); Icon(avatar,AccountAvatar,37);
             var data=Box(person,"grow");Text(data,Alias,"person-name");
-            Text(data,(Ghost?"GHOST  /  Operador":"AEGIS  /  Analista")+(Wins>=3?" sénior":" inicial"),"small");
+            Text(data,account == null ? (Ghost?"GHOST  /  Operador":"AEGIS  /  Analista")+(Wins>=3?" sénior":" inicial") :
+                Faction + "  /  " + account.Profile.rank,"small");
             Picture(person,Ghost?ghostEmblem:aegisEmblem,"card-emblem");
-            var foot=Box(id,"id-footer");Text(foot,"Visitante · sin verificar","small");Text(foot,Wins+" victorias","small");
+            var foot=Box(id,"id-footer");
+            identityCaption=Text(foot,IdentityCaption,"small"); identityCaption.name="operator-auth-status";
+            Text(foot,account == null ? Wins+" victorias" : account.Profile.wins+" victorias · "+Wins+" en sesión","small");
         }
 
         void OpenApp(int index)
@@ -89,8 +91,7 @@ namespace CyberDuel.V4
                 case 2: Security(content);break;
                 case 3: Files(content);break;
                 case 4: History(content,false);break;
-                case 5: Text(content,Ghost?"Identidad del operador":"Perfil de visitante","h2");Text(content,Alias+"  /  "+GuestId,"subhead");
-                    Text(content,"Facción "+Faction+" · "+Wins+" victorias en esta sesión. Avatar genérico. Acceso de visitante sin verificación de identidad.","paragraph");break;
+                case 5: ShowIdentityProfile(content);break;
                 case 6: Settings(content);break;
                 case 7: History(content,true);break;
             }
@@ -125,7 +126,7 @@ namespace CyberDuel.V4
             cmd.RegisterCallback<KeyDownEvent>(e=>{
                 if(e.keyCode!=KeyCode.Return&&e.keyCode!=KeyCode.KeypadEnter)return;
                 string value=cmd.value.Trim().ToLowerInvariant();cmd.value="";
-                var response=value=="help"?"help · whoami · status · clear":value=="whoami"?Alias+" / "+GuestId:
+                var response=value=="help"?"help · whoami · status · clear":value=="whoami"?Alias+" / "+OperatorId:
                     value=="status"?room.Status:"Orden de estación desconocida. Escribe help.";
                 if(value=="clear")transcript.text="";else{string lines=transcript.text+"\n› "+value+"\n"+response;transcript.text=lines.Length>650?lines.Substring(lines.Length-650):lines;}
                 Sound("key");e.StopPropagation();

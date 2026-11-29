@@ -59,6 +59,10 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 5. Lee las instrucciones y espera la cuenta regresiva. Puedes pulsar **Estoy listo** para adelantarla.
 6. Juega contra el rival automatizado. Al finalizar, revisa el resultado y la explicación educativa. El botón **Ayuda** permite consultar las instrucciones durante el entrenamiento.
 
+### Cuentas de jugador (develop)
+
+Con los servicios locales iniciados, **Acceso** permite registrarse o entrar con Keycloak en el navegador y cargar un perfil autenticado. TOTP se gestiona en la cuenta de Keycloak. Google requiere credenciales externas y la integración facial queda para una fase posterior. El acceso de visitante sigue disponible sin servicios. Consulta [instalación y pruebas](Docs/AUTH.md).
+
 ### Malware Delivery
 
 | GHOST (atacante) | AEGIS (defensor) |
@@ -137,11 +141,13 @@ El formato final contempla cinco rondas y una estrella por ronda ganada. La Rele
 | Actualmente utilizadas | Integraciones previstas |
 | --- | --- |
 | Unity 6000.6.4f1 y C# | Photon Fusion 2 para partidas por Internet |
-| Universal Render Pipeline (URP 17.6.0) | FastAPI y PostgreSQL |
-| UI Toolkit y TextMeshPro | Keycloak y OpenID Connect con PKCE |
+| Universal Render Pipeline (URP 17.6.0) | Despliegue de identidad para otros equipos por HTTPS |
+| UI Toolkit y TextMeshPro | Integración de Google pendiente de credenciales |
 | Input System 1.20.0 | DeepFace para verificación facial autorizada |
-| Netcode for GameObjects 2.13.3 | TOTP compatible con Google Authenticator |
-| Unity Transport 6.6.0 | AES-256-GCM, RSA-OAEP, SHA-256, RSA-PSS y X.509 |
+| Netcode for GameObjects 2.13.3 y Unity Transport 6.6.0 | AES-256-GCM, RSA-OAEP, RSA-PSS y X.509 |
+| Keycloak con OpenID Connect, PKCE y configuración TOTP | Verificación facial 1:1 y fotografía autorizada |
+| FastAPI y PostgreSQL en Docker Compose | Registro autoritativo de resultados |
+| SHA-256 en Data Corruption | Integración criptográfica con el backend |
 | Git y GitHub | HTTPS/TLS, Ubuntu Server y Keepalived |
 
 ## Instalación para desarrolladores
@@ -159,6 +165,8 @@ git switch develop
 En Unity Hub, selecciona **Add / Agregar proyecto desde disco** y abre la carpeta `CyberDuel`. Utiliza la versión indicada en `ProjectSettings/ProjectVersion.txt`. Unity resolverá las dependencias de `Packages/manifest.json`.
 
 Abre `Assets/Scenes/ProtocoloCero.unity` y pulsa **Play**. La escena `DuelArena.unity` corresponde al prototipo anterior y se conserva como referencia.
+
+Para probar cuentas locales, inicia Docker Desktop y ejecuta `infra/Start-Identity.ps1`. La [guía de identidad](Docs/AUTH.md) describe el registro, TOTP y la parada de los servicios.
 
 Para compilar, abre **File → Build Profiles**, selecciona Windows de 64 bits y comprueba que `ProtocoloCero.unity` sea la primera escena habilitada. Guarda la compilación dentro de `Builds/`, que no se versiona en Git.
 
@@ -272,6 +280,7 @@ Para ejecutar las pruebas desde Unity, abre **Window → General → Test Runner
 - [Guía de la versión V4](Docs/V4.md)
 - [Reglas y pruebas de Firewall Siege](Docs/FIREWALL.md)
 - [Reconstrucción y verificación de Data Corruption](Docs/DATA.md)
+- [Identidad local, Keycloak y perfiles](Docs/AUTH.md)
 - [Arquitectura y conexión LAN](Docs/NETWORK.md)
 - [Distribución de tareas](Docs/TASKS.md)
 - [Créditos y licencias de recursos](Docs/ASSET_CREDITS.md)

@@ -1,0 +1,74 @@
+name: cyberduel-identity
+services:
+  postgres:
+    image: postgres:17.11-bookworm
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run Start-Identity.ps1}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run Start-Identity.ps1}
+      PROFILE_DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Run Start-Identity.ps1}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/01-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [storage]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: local-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run Start-Identity.ps1}
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run Start-Identity.ps1}
+      KC_HOSTNAME: http://localhost:8080
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/cyberduel-realm.json:/opt/keycloak/data/import/cyberduel-realm.json:ro
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'bash -ec ''exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; read -r status <&3; [[ "$$status" == *" 200 "* ]]'''
+      interval: 5s
+      timeout: 4s
+      retries: 36
+      start_period: 35s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [edge, storage]
+
+  api:
+    build: ../backend
+    environment:
+      DB_HOST: postgres
+      DB_PASSWORD: ${PROFILE_DB_PASSWORD:?Run Start-Identity.ps1}
+      OIDC_ISSUER: http://localhost:8080/realms/cyberduel
+      OIDC_JWKS_URL: http://keycloak:8080/realms/cyberduel/protocol/openid-connect/certs
+      GOOGLE_CONFIGURED: ${GOOGLE_CONFIGURED:-false}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks: [edge, storage]
+
+volumes:
+  postgres-data:
+
+networks:
+  edge:
+  storage:
+    internal: true
