@@ -38,7 +38,8 @@ class Profile(BaseModel):
     rank: str
     wins: int
     losses: int
-    face_status: Literal["not_enrolled"]
+    face_status: Literal["not_enrolled", "enrolled", "verified"]
+    otp_verified: bool
 
 
 def valid_alias(value):
@@ -49,13 +50,15 @@ def connect():
     return psycopg.connect(
         host=os.environ.get("DB_HOST", "postgres"), dbname="profiles", user="profiles",
         password=os.environ["DB_PASSWORD"], connect_timeout=3, row_factory=dict_row,
+        options="-c statement_timeout=5000 -c lock_timeout=3000",
     )
 
 
 def migrate():
-    migration = Path(__file__).resolve().parents[1] / "migrations" / "001_profiles.sql"
     with connect() as db:
-        db.execute(migration.read_text(encoding="utf-8"))
+        db.execute("SELECT pg_advisory_xact_lock(773002004)")
+        for migration in sorted((Path(__file__).resolve().parents[1] / "migrations").glob("*.sql")):
+            db.execute(migration.read_text(encoding="utf-8"))
 
 
 def profile(player: Player, update: ProfileUpdate | None = None) -> Profile:
@@ -76,7 +79,11 @@ def profile(player: Player, update: ProfileUpdate | None = None) -> Profile:
                 (update.alias, update.faction, update.avatar, *keys),
             )
         row = db.execute(
-            """SELECT operator_id::text, alias, faction, avatar, rank, wins, losses, face_status
-               FROM player_profiles WHERE issuer = %s AND subject = %s""", keys,
+            """SELECT operator_id::text, alias, faction, avatar, rank, wins, losses,
+                      CASE WHEN b.subject IS NULL THEN 'not_enrolled'
+                           WHEN s.expires_at > now() THEN 'verified' ELSE 'enrolled' END AS face_status
+               FROM player_profiles p LEFT JOIN player_biometrics b USING (issuer, subject)
+               LEFT JOIN face_sessions s ON s.issuer = p.issuer AND s.subject = p.subject AND s.session_id = %s
+               WHERE p.issuer = %s AND p.subject = %s""", (player.session_id, *keys),
         ).fetchone()
-    return Profile(**row)
+    return Profile(**row, otp_verified=player.otp_verified)

@@ -11,9 +11,23 @@ namespace CyberDuel.V4
         private Action<string> accountBrowser = Application.OpenURL;
         private IdentitySession account;
         private CancellationTokenSource identityFlow;
+        private Texture2D facePhoto;
+        private CancellationTokenSource photoFlow;
         private Label identityCaption;
+        private Label faceCaption;
+        private Image credentialPhoto;
+        private VisualElement credentialIcon;
         private string IdentityCaption => account == null ? "Visitante · sin verificar" :
-            account.IsActive ? "Cuenta autenticada" : "Sesión expirada";
+            !account.IsActive ? "Sesión expirada" :
+            account.Profile.otp_verified ? "Autenticada · TOTP comprobado" : "Cuenta autenticada";
+        private string FaceCaption => account?.IsActive != true ? "" : account.Profile.face_status switch
+        {
+            "verified" => "Identidad facial verificada en esta sesión",
+            "enrolled" => "Rostro registrado",
+            _ => "Sin registro facial"
+        };
+        private string DesktopConnection => (account == null ? "Sesión local" :
+            account.IsActive ? "Sesión autenticada" : "Sesión expirada") + (room.Connected ? " · Sala LAN" : "");
         private string AccountAvatar => account?.Profile.avatar switch
         {
             "shield" => "shield",
@@ -48,12 +62,14 @@ namespace CyberDuel.V4
                     accountBrowser(url);
                 }, flow.Token);
                 if (flow.IsCancellationRequested || !this || Screen != ScreenId.Access) return;
+                ClearFacePhoto();
                 account = session;
                 Alias = session.Profile.alias;
                 Wins = 0;
                 sessionNumber = 0;
                 activity.Clear();
                 PickFaction();
+                if (session.Profile.face_status is "enrolled" or "verified") LoadFacePhoto(session);
             }
             catch (OperationCanceledException) when (flow.IsCancellationRequested) { }
             catch (IdentityException error) { if (status.panel != null) status.text = error.Message; }
@@ -84,7 +100,7 @@ namespace CyberDuel.V4
             try
             {
                 var updated = await identity.SaveFaction(current, faction, CancellationToken.None);
-                if (this && account == current) current.Profile = updated;
+                if (this && account == current) current.Profile.faction = updated.faction;
             }
             catch (Exception)
             {
@@ -94,6 +110,7 @@ namespace CyberDuel.V4
 
         private void ShowIdentityProfile(VisualElement content)
         {
+            content.Clear();
             Text(content, account == null ? "Perfil de visitante" : "Perfil de operador", "h2");
             Text(content, Alias+"  /  "+OperatorId, "subhead");
             Text(content, "Facción "+Faction+" · "+Wins+" victorias en esta sesión.", "paragraph");
@@ -104,9 +121,75 @@ namespace CyberDuel.V4
             }
             var profile = account.Profile;
             Text(content, $"{IdentityCaption} · Rango {profile.rank} · {profile.wins} victorias registradas", "paragraph");
-            Text(content, profile.face_status == "not_enrolled" ? "Sin enrolamiento facial" : "Estado facial no disponible", "small");
+            if (FaceCaption.Length > 0) Text(content, FaceCaption, "small");
             Text(content, "Puedes gestionar tu cuenta y configurar TOTP en Keycloak.", "small");
             ActionButton(content, "manage-account", "Gestión de cuenta", "settings", () => accountBrowser(IdentityClient.AccountUrl));
+            if (!account.IsActive) return;
+            if (profile.face_status is "enrolled" or "verified")
+            {
+                ActionButton(content, "face-verify", "Verificar identidad facial", "scan-line", () => FaceConsent(content, false));
+                ActionButton(content, "face-delete", "Eliminar datos biométricos", "trash-2", () => ConfirmFaceDeletion(content));
+            }
+            else
+                ActionButton(content, "face-enroll", "Registrar rostro", "webcam", () => FaceConsent(content, true));
+            ActionButton(content, "face-switch-faction", "Cambiar facción", "arrow-right", () =>
+            {
+                trainingShortcut = false;
+                if (room.Active) room.Cancel();
+                PickFaction();
+            }).SetEnabled(!room.Active);
+        }
+
+        private void RefreshCredential()
+        {
+            if (identityCaption != null) identityCaption.text = IdentityCaption;
+            if (faceCaption != null)
+            {
+                faceCaption.text = FaceCaption;
+                faceCaption.EnableInClassList("face-verified", account?.IsActive == true && account.Profile.face_status == "verified");
+                faceCaption.EnableInClassList("face-enrolled", account?.IsActive == true && account.Profile.face_status == "enrolled");
+                faceCaption.style.display = FaceCaption.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            if (credentialPhoto != null)
+            {
+                credentialPhoto.image = account?.IsActive == true ? facePhoto : null;
+                credentialPhoto.style.display = credentialPhoto.image ? DisplayStyle.Flex : DisplayStyle.None;
+                credentialIcon.style.display = credentialPhoto.image ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+        }
+
+        private void ClearFacePhoto()
+        {
+            var flow = photoFlow;
+            photoFlow = null;
+            flow?.Cancel();
+            if (facePhoto) Destroy(facePhoto);
+            facePhoto = null;
+            RefreshCredential();
+        }
+
+        private async void LoadFacePhoto(IdentitySession session)
+        {
+            ClearFacePhoto();
+            var flow = new CancellationTokenSource();
+            photoFlow = flow;
+            byte[] bytes = null;
+            try
+            {
+                bytes = await identity.GetFacePhoto(session, flow.Token);
+                if (!this || flow.IsCancellationRequested || account != session || !session.IsActive) return;
+                var texture = new Texture2D(2, 2, TextureFormat.RGB24, false);
+                if (texture.LoadImage(bytes, true)) facePhoto = texture;
+                else Destroy(texture);
+                RefreshCredential();
+            }
+            catch (Exception) { /* The credential continues to show the catalog avatar. */ }
+            finally
+            {
+                if (bytes != null) Array.Clear(bytes, 0, bytes.Length);
+                if (photoFlow == flow) photoFlow = null;
+                flow.Dispose();
+            }
         }
 
         private void ConfirmIdentityLogout()
@@ -121,6 +204,7 @@ namespace CyberDuel.V4
         {
             bool browser = account != null;
             account = null;
+            ClearFacePhoto();
             Alias = "";
             Wins = 0;
             sessionNumber = 0;

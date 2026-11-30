@@ -1,9 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -30,6 +32,7 @@ namespace CyberDuel.V4.Tests
             string alias = "qa-" + Guid.NewGuid().ToString("N").Substring(0, 12);
             string email = alias + "@example.test";
             string password = Guid.NewGuid().ToString("N") + "aA9!";
+            string portraitFixture = Environment.GetEnvironmentVariable("CYBERDUEL_CREDENTIAL_FIXTURE");
             using var browser = new LoopbackBrowser();
             Task interaction = null;
             const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -49,6 +52,18 @@ namespace CyberDuel.V4.Tests
             yield return Until(() => Account().Profile.faction == "AEGIS", "persistir preferencia");
             Click("app-5");
             Assert.IsNotNull(root.Q<Button>("manage-account"));
+            Assert.AreEqual("Sin registro facial", root.Q<Label>("operator-face-status").text);
+            Assert.AreEqual("Sesión autenticada", root.Q<Label>(className: "status-text").text);
+            Click("face-enroll");
+            Assert.IsFalse(root.Q<Button>("face-authorize").enabledInHierarchy);
+            Assert.IsNull(root.Q<Image>("face-preview"));
+            Click("face-skip");
+            Assert.IsNull(root.Q<Toggle>("face-consent"));
+            if (!string.IsNullOrEmpty(portraitFixture))
+            {
+                interaction = EnrollFixture(Account(), portraitFixture);
+                yield return Until(() => interaction.IsCompleted, "registro facial de prueba");
+            }
             Click("logout"); Click("confirm-logout");
             yield return Until(HasLogoutConfirmation, "cierre de sesión");
             Assert.IsNull(Account());
@@ -60,6 +75,19 @@ namespace CyberDuel.V4.Tests
             Assert.AreEqual("AEGIS", Account().Profile.faction);
             Click("pick-ghost"); Click("skip");
             yield return Until(() => Account().Profile.faction == "GHOST", "segunda preferencia");
+            if (!string.IsNullOrEmpty(portraitFixture))
+            {
+                Image Photo() => root.Q<Image>("operator-photo");
+                yield return Until(() => Photo().image != null, "foto de GHOST");
+                var portrait = Photo().image;
+                Assert.AreEqual("Rostro registrado", root.Q<Label>("operator-face-status").text);
+                Click("app-5"); Click("face-switch-faction"); Click("pick-aegis"); Click("skip");
+                Assert.AreSame(portrait, Photo().image);
+                Click("app-5"); Click("face-delete"); Click("face-confirm-delete");
+                yield return Until(() => Photo().image == null, "borrado de la foto");
+                Assert.AreEqual("Sin registro facial", root.Q<Label>("operator-face-status").text);
+                Click("close-modal");
+            }
             Click("logout"); Click("confirm-logout");
             yield return Until(HasLogoutConfirmation, "segundo cierre de sesión");
 
@@ -85,6 +113,20 @@ namespace CyberDuel.V4.Tests
                     Assert.Fail(step + ": " + interaction.Exception.GetBaseException().Message);
                 Assert.IsTrue(check(), step + " · " + root.Q<Label>(className: "form-warning")?.text);
             }
+        }
+
+        private static async Task EnrollFixture(IdentitySession session, string path)
+        {
+            string token = (string)typeof(IdentitySession).GetField("accessToken",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session);
+            using var client = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
+            using var request = new HttpRequestMessage(HttpMethod.Post, IdentityClient.Api + "/me/face/enroll");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Add("X-Face-Consent", "adult-v1");
+            request.Content = new ByteArrayContent(File.ReadAllBytes(path));
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            using var response = await client.SendAsync(request);
+            Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, "Registro con imagen de prueba autorizada.");
         }
 
         private static async Task BrowserForm(LoopbackBrowser browser, string address, string alias, string email, string password)

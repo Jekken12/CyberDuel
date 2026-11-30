@@ -32,6 +32,13 @@ class AuthenticationTests(unittest.TestCase):
     def test_returns_stable_subject_from_valid_access_token(self):
         self.assertEqual(self.authenticate_with().subject, "test-user")
 
+    def test_uses_only_signed_session_and_otp_claims(self):
+        player = self.authenticate_with(sid="session-one", amr=["pwd", "otp"])
+        self.assertEqual(player.session_id, "session-one")
+        self.assertTrue(player.otp_verified)
+        self.assertFalse(self.authenticate_with(acr="2", amr="otp").otp_verified)
+        self.assertIsNone(self.authenticate_with().session_id)
+
     def test_rejects_expired_wrong_issuer_wrong_audience_and_tampered_signature(self):
         for args in ({"exp": int(time.time()) - 1}, {"iss": "https://example.invalid"},
                      {"aud": "other-api"}, {"signer": self.other}):

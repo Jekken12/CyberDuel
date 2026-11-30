@@ -16,3 +16,6 @@ Los once originales de `Assets/Art` fueron suministrados para Cyber Duel. Las ho
 Los textos de licencia de las fuentes e iconos y los avisos de Kenney acompañan al proyecto en `Docs/AssetLicenses`. La distribución del juego incluye estos avisos en `StreamingAssets/CyberDuel-Licenses.txt`. Los iconos proceden de SVG individuales que se rasterizaron en blanco para aplicarles el color del tema. Las tipografías originales se conservan en TTF y los atlas de TextMeshPro se generan en Unity. La descarga de Kenney se realizó desde sus publicaciones en OpenGameArt después de que su sitio rechazara los enlaces directos a los ZIP.
 
 El inventario identifica cada archivo de audio, PNG original y recurso derivado. [Inventario](ASSET_INVENTORY.md)
+## Modelos de identidad
+
+Los pesos que usa FastAPI se preparan en Docker a partir de los proyectos originales. La estación reutiliza sus iconos y sonidos existentes para la captura facial. [Autores, licencias y versiones de DeepFace, OpenCV Zoo y MiniVision](BIOMETRICS.md#modelos-y-almacenamiento)

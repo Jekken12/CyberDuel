@@ -22,7 +22,7 @@ namespace CyberDuel.V4
             Picture(brand,Ghost?ghostEmblem:aegisEmblem,"mini-emblem"); Text(brand,Faction+" OS","os-brand");
             Text(brand,Ghost?"/  CONSOLA DE OPERACIONES":"/  ESTACIÓN DE SEGURIDAD","os-edition");
             var status=Box(top,"row"); Icon(status,"network",21);
-            osConnection=Text(status,room.Connected?"Sala LAN":"Sesión local","status-text");
+            osConnection=Text(status,DesktopConnection,"status-text");
             ActionButton(status,"notifications","","bell",()=>OpenApp(7),"icon-button").tooltip="Notificaciones";
             osClock=Text(status,DateTime.Now.ToString("HH:mm"),"clock");
             ActionButton(status,"logout","","power",ConfirmIdentityLogout,"icon-button").tooltip="Cerrar sesión";
@@ -53,14 +53,20 @@ namespace CyberDuel.V4
         {
             var id=Box(parent,"credential"); var hdr=Box(id,"row-between");
             Text(hdr,Ghost?"IDENTIDAD CLANDESTINA":"CREDENCIAL DE SEGURIDAD","eyebrow");Text(hdr,OperatorId,"id-number").name="operator-id";
-            var person=Box(id,"person"); var avatar=Box(person,"avatar"); Icon(avatar,AccountAvatar,37);
-            var data=Box(person,"grow");Text(data,Alias,"person-name");
-            Text(data,account == null ? (Ghost?"GHOST  /  Operador":"AEGIS  /  Analista")+(Wins>=3?" sénior":" inicial") :
-                Faction + "  /  " + account.Profile.rank,"small");
+            var person=Box(id,"person"); var avatar=Box(person,"avatar");
+            credentialIcon=Icon(avatar,AccountAvatar,37);
+            credentialPhoto=new Image { name="operator-photo", scaleMode=ScaleMode.ScaleAndCrop };
+            credentialPhoto.AddToClassList("credential-photo"); avatar.Add(credentialPhoto);
+            var data=Box(person,"person-data");
+            var alias=Text(data,Alias,"person-name"); alias.tooltip=Alias; alias.enableRichText=false;
+            Text(data,Faction+"  /  "+(Ghost?"Black Hat":"White Hat"),"small");
+            Text(data,"Rango "+(account?.Profile.rank ?? (Wins>=3?"Sénior":"Inicial")),"small");
             Picture(person,Ghost?ghostEmblem:aegisEmblem,"card-emblem");
             var foot=Box(id,"id-footer");
             identityCaption=Text(foot,IdentityCaption,"small"); identityCaption.name="operator-auth-status";
             Text(foot,account == null ? Wins+" victorias" : account.Profile.wins+" victorias · "+Wins+" en sesión","small");
+            faceCaption=Text(id,FaceCaption,"face-credential-state"); faceCaption.name="operator-face-status";
+            RefreshCredential();
         }
 
         void OpenApp(int index)
@@ -170,7 +176,7 @@ namespace CyberDuel.V4
                 Record(room.Status); unread=true; ShowDesktop(); OpenApp(0); return;
             }
             if(Screen!=ScreenId.Desktop)return;
-            if(osConnection!=null)osConnection.text=room.Connected?"Sala LAN":"Sesión local";
+            if(osConnection!=null)osConnection.text=DesktopConnection;
             if(roomContents!=null && roomContents.panel!=null)WorkFolder();
         }
         void WorkFolder()

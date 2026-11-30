@@ -8,16 +8,21 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from .auth import JWKS_URL, Player, authenticate
+from .biometrics import engine, router
 from .profiles import Profile, ProfileUpdate, connect, migrate, profile
 
 
 @asynccontextmanager
 async def lifespan(_app):
     migrate()
-    yield
+    try:
+        yield
+    finally:
+        engine.close()
 
 
 app = FastAPI(title="Cyber Duel Profiles", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+app.include_router(router)
 
 
 @app.exception_handler(psycopg.Error)

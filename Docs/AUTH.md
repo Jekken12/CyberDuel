@@ -1,6 +1,6 @@
 # Identidad de Cyber Duel
 
-Esta fase ofrece cuentas locales con Keycloak, perfiles con FastAPI y almacenamiento persistente en PostgreSQL. En Unity, **Continuar como visitante** funciona sin estos servicios. La captura y verificación facial están reservadas para una fase posterior.
+La estación ofrece cuentas locales con Keycloak, perfiles con FastAPI y almacenamiento persistente en PostgreSQL. Las cuentas de participantes adultos pueden usar la captura facial voluntaria después de autenticarse. **Continuar como visitante** funciona sin estos servicios. [Biometría, consentimiento y borrado](BIOMETRICS.md)
 
 ## Arrancar y detener
 
@@ -11,7 +11,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra/Start-Identity.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File infra/Stop-Identity.ps1
 ```
 
-El primer arranque genera cuatro valores independientes con un generador criptográfico y los guarda en `infra/.env`, excluido de Git. Conserva ese archivo mientras uses el volumen `cyberduel-identity_postgres-data`. El script de parada elimina los contenedores y conserva el volumen. La importación inicial del realm y la preparación de PostgreSQL ocurren en el primer arranque. Los cambios administrativos posteriores se guardan en la base de datos.
+El primer arranque genera los secretos de identidad y la clave AES-256 en `infra/.env`, excluido de Git. Para una instalación existente, añade la clave biométrica si falta. Conserva el archivo junto con el volumen `cyberduel-identity_postgres-data`. El inicio prepara los pesos oficiales de DeepFace en un segundo volumen. Para arrancar solo la identidad sin descargar modelos, pasa `-SkipFaceModels` al script. La parada conserva ambos volúmenes y la configuración persistente de Keycloak.
 
 | Servicio | Dirección local |
 | --- | --- |
@@ -27,7 +27,7 @@ El usuario de administración local es `local-admin`. Su contraseña está en `K
 1. Abre `Assets/Scenes/ProtocoloCero.unity` en Unity 6000.6.4f1 y pulsa **Play → Iniciar operación**.
 2. En **Acceso**, pulsa **Crear cuenta**. Completa el registro en la página de Keycloak que abre el navegador. Usa un alias o usuario de prueba sin datos personales. La demo local exige 12 caracteres de contraseña y no envía verificación por correo ni recuperación. Para repetir el acceso pulsa **Iniciar sesión** y usa usuario o correo con su contraseña.
 3. Vuelve a Unity después del callback. El juego valida la sesión, obtiene el perfil de FastAPI y permite elegir AEGIS o GHOST. La credencial muestra el alias del perfil, avatar autorizado, facción, ID, estado de autenticación, rango y victorias. Las victorias locales se muestran por separado de las estadísticas registradas.
-4. Abre **Perfil** o **Identidad → Gestión de cuenta** para gestionar la cuenta en el navegador. En **Seguridad de la cuenta → Inicio de sesión**, configura **Authenticator application** para enrolar TOTP. Unity no indica que TOTP esté activo.
+4. Abre **Perfil** o **Identidad → Gestión de cuenta** para gestionar la cuenta en el navegador. En **Seguridad de la cuenta → Inicio de sesión**, configura **Authenticator application** para enrolar TOTP. La credencial indica **TOTP comprobado** únicamente si el token de acceso firmado contiene `amr` con el método `otp`. La configuración existente puede omitir esa evidencia.
 5. Usa **Cerrar sesión** en el escritorio y confirma en el navegador. La estación descarta la sesión local de inmediato. Si cierras la pestaña antes de confirmar, Keycloak puede mantener su sesión. FastAPI valida los JWT en cada petición, pero el cierre de Keycloak no revoca instantáneamente un JWT ya emitido. Su vigencia es de hasta 15 minutos. Unity exige iniciar sesión otra vez al expirar.
 
 El cliente público `cyberduel-unity` usa Authorization Code con PKCE S256, `state`, `nonce` y el callback exacto `http://127.0.0.1:8765/callback`. El retorno de cierre es `http://127.0.0.1:8765/logout`. La estación abre el navegador del sistema y no guarda tokens en archivos ni preferencias.
@@ -76,11 +76,11 @@ El primer comando solo inspecciona. Los dos primeros solicitan un administrador 
 3. Desde la cuenta nueva, cambia la contraseña expuesta de la cuenta temporal por otra aleatoria, revoca sus sesiones y deshabilítala o elimínala una vez comprobado el reemplazo. Si el valor expuesto seguía en `infra/.env`, sustituye únicamente `KEYCLOAK_ADMIN_PASSWORD` por un nuevo valor aleatorio local y vuelve a iniciar el stack. Esa variable se usa al inicializar un `master` nuevo. Editarla no cambia una contraseña persistida ni debe contener la contraseña del administrador permanente.
 4. Si no tienes ninguna sesión administrativa válida, usa el [procedimiento oficial de recuperación](https://www.keycloak.org/server/bootstrap-admin-recovery). Detén todos los nodos de Keycloak, deja PostgreSQL activo, crea el administrador de recuperación con `bootstrap-admin user` en un contenedor con la misma configuración de base y vuelve a iniciar Keycloak. Introduce la contraseña en el diálogo oculto. Crea y verifica luego el administrador permanente y retira el de recuperación. No uses `down -v` ni reinicialices el realm.
 
-## API, perfiles y siguiente fase
+## API y perfiles
 
 - `GET /health` comprueba la base y el proveedor. `GET /me` devuelve el perfil autenticado. `PUT /me/profile` admite `alias`, `faction` y un avatar de catálogo (`generic`, `shield` o `fingerprint`). La facción es una preferencia del juego y no concede permisos.
 - Se valida RS256 mediante JWKS, emisor, audiencia `cyberduel-api`, cliente autorizado, expiración y alcance `cyberduel-profile`. PostgreSQL identifica la cuenta por emisor y sujeto. FastAPI no recibe contraseñas. La API impide editar estadísticas, rango o estado facial desde Unity. En esta fase no existe un árbitro autorizado que persista victorias LAN.
-- El perfil tiene un estado facial controlado por el servidor. En esta fase su único valor es `not_enrolled`. La fase siguiente deberá agregar endpoints separados para consentimiento voluntario de adultos, captura con `WebcamTexture`, enrolamiento y verificación 1:1 de la cuenta autenticada, detección complementaria de suplantación, publicación de foto autorizada y borrado. Los datos necesitarán un almacén privado y una política de retención. Esta fase ofrece avatares de catálogo y no recoge fotografías.
+- El servidor devuelve `not_enrolled`, `enrolled` o `verified`. Una coincidencia se vincula al identificador de sesión firmado por Keycloak y vence con el token. [Endpoints faciales y cifrado](BIOMETRICS.md)
 
 ## Pruebas dirigidas
 

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using CyberDuel.V4;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -17,6 +18,16 @@ namespace CyberDuel.Editor
         static void GenerateFromMenu()
         {
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) Build();
+        }
+
+        [MenuItem("Cyber Duel/Compilar desarrollo para Windows")]
+        public static void BuildDevelopment()
+        {
+            var scenes = EditorBuildSettings.scenes.Where(scene => scene.enabled).Select(scene => scene.path).ToArray();
+            var report = BuildPipeline.BuildPlayer(scenes, "Builds/Development/CyberDuel.exe",
+                BuildTarget.StandaloneWindows64, BuildOptions.Development);
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new InvalidOperationException($"Compilación de desarrollo: {report.summary.result}");
         }
 
         public static void Build()

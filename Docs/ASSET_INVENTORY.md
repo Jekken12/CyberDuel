@@ -78,3 +78,6 @@ python Tools/art_icons.py
 ```
 
 La descarga guarda el material fuente en `Logs/ArtSources`. La preparación extrae archivos individuales y guarda las hojas de inspección en `Logs`. El menú **Cyber Duel → V4 → Preparar medios** de Unity configura importadores, crea el catálogo, genera las fuentes TMP y comprueba la disponibilidad de los clips y glifos. El constructor de la escena V4 llama al mismo método.
+## Modelos fuera del cliente
+
+SFace 2021dec, YuNet 2023mar y MiniFASNet V2/V1SE viven en el volumen de modelos de Docker. La estación usa iconos de Lucide y sonidos de interfaz ya inventariados. [Origen y licencias](BIOMETRICS.md#modelos-y-almacenamiento)

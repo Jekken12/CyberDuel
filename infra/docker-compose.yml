@@ -52,6 +52,9 @@ services:
       OIDC_ISSUER: http://localhost:8080/realms/cyberduel
       OIDC_JWKS_URL: http://keycloak:8080/realms/cyberduel/protocol/openid-connect/certs
       GOOGLE_CONFIGURED: ${GOOGLE_CONFIGURED:-false}
+      BIOMETRICS_KEY_HEX: ${BIOMETRICS_KEY_HEX:-}
+    volumes:
+      - deepface-models:/var/lib/deepface
     ports: ["127.0.0.1:8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
@@ -67,6 +70,7 @@ services:
 
 volumes:
   postgres-data:
+  deepface-models:
 
 networks:
   edge:

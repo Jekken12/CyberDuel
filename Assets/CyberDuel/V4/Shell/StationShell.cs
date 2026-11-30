@@ -58,12 +58,18 @@ namespace CyberDuel.V4
         void OnDestroy()
         {
             CancelIdentityFlow();
+            ClearFacePhoto();
             operation?.Dispose();
             if (room) { room.Changed -= RoomChanged; room.Started -= StartNetworkOperation; }
         }
 
         void Update()
         {
+            if (account?.IsActive == false && (faceModal != null || facePhoto || photoFlow != null))
+            {
+                CloseFaceModal();
+                ClearFacePhoto();
+            }
             float age = Time.unscaledTime - pageStart;
             if (Screen == ScreenId.Menu && backdrop != null)
             {
@@ -83,16 +89,20 @@ namespace CyberDuel.V4
                 string now = DateTime.Now.ToString("HH:mm");
                 if (osClock.text != now) osClock.text = now;
                 if (identityCaption != null && identityCaption.text != IdentityCaption)
-                    identityCaption.text = IdentityCaption;
+                {
+                    RefreshCredential();
+                    osConnection.text = DesktopConnection;
+                }
             }
             operation?.Tick();
         }
 
         void Base(ScreenId screen, Texture2D image)
         {
+            CloseFaceModal();
             operation?.Dispose(); operation = null;
             root.Clear(); windows.Clear(); overlay = null; layers = null; osClock = null; osConnection = null;
-            identityCaption = null;
+            identityCaption = null; faceCaption = null; credentialPhoto = null; credentialIcon = null;
             pageStart = Time.unscaledTime; Screen = screen;
             surface = Box(root,"surface"); surface.EnableInClassList("ghost", Ghost);
             backdrop = Box(surface,"backdrop");
@@ -240,6 +250,7 @@ namespace CyberDuel.V4
                 { warning.text="Usa de 2 a 20 letras, números, espacios, guiones o guiones bajos."; field.Focus(); return; }
                 CancelIdentityFlow();
                 account = null;
+                ClearFacePhoto();
                 if (Alias!=name || sessionNumber==0) { Wins=0; sessionNumber=UnityEngine.Random.Range(4096,65536); activity.Clear(); }
                 Alias=name; PickFaction();
             };

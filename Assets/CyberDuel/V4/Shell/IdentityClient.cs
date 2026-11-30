@@ -21,6 +21,14 @@ namespace CyberDuel.V4
     {
         public string operator_id, alias, faction, avatar, rank, face_status;
         public int wins, losses;
+        public bool otp_verified;
+    }
+
+    [Serializable]
+    internal sealed class FaceStatus
+    {
+        public string face_status;
+        public bool configured, matched;
     }
 
     public sealed class IdentitySession
@@ -55,8 +63,12 @@ namespace CyberDuel.V4
         private static readonly HttpClient Http = new(new HttpClientHandler
         { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
         { Timeout = TimeSpan.FromSeconds(8) };
+        private static readonly HttpClient FaceHttp = new(new HttpClientHandler
+        { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
+        { Timeout = TimeSpan.FromSeconds(55) };
 
         [Serializable] private sealed class Health { public bool google_configured; }
+        [Serializable] private sealed class FaceError { public string detail; }
         [Serializable] private sealed class TokenReply { public string access_token, id_token, token_type; public int expires_in; }
         [Serializable] private sealed class JwkSet { public Jwk[] keys; }
         [Serializable] private sealed class Jwk { public string kid, kty, alg, use, n, e; }
@@ -125,6 +137,49 @@ namespace CyberDuel.V4
 
         private static async Task<PlayerProfile> GetProfile(IdentitySession session, CancellationToken cancel) =>
             ParseProfile(await Request(HttpMethod.Get, Api + "/me", cancel, session.accessToken));
+
+        internal async Task<FaceStatus> RequestFace(IdentitySession session, HttpMethod method, string suffix,
+            CancellationToken cancel, byte[] photo = null)
+        {
+            using var response = await FaceRequest(session, method, suffix, cancel, photo);
+            var result = JsonUtility.FromJson<FaceStatus>(await response.Content.ReadAsStringAsync());
+            if (result == null || (result.face_status != "not_enrolled" &&
+                result.face_status != "enrolled" && result.face_status != "verified"))
+                throw new IdentityException("El servidor no devolvió un estado facial válido.");
+            return result;
+        }
+
+        internal async Task<byte[]> GetFacePhoto(IdentitySession session, CancellationToken cancel)
+        {
+            using var response = await FaceRequest(session, HttpMethod.Get, "/photo", cancel);
+            if (response.Content.Headers.ContentType?.MediaType != "image/jpeg")
+                throw new IdentityException("La fotografía recibida no es válida.");
+            return await response.Content.ReadAsByteArrayAsync();
+        }
+
+        private static async Task<HttpResponseMessage> FaceRequest(IdentitySession session, HttpMethod method,
+            string suffix, CancellationToken cancel, byte[] photo = null)
+        {
+            if (!session.IsActive) throw InvalidSession();
+            using var request = new HttpRequestMessage(method, Api + "/me/face" + suffix);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.accessToken);
+            if (photo != null)
+            {
+                request.Headers.Add("X-Face-Consent", "adult-v1");
+                request.Content = new ByteArrayContent(photo);
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            }
+            var response = await FaceHttp.SendAsync(request, cancel);
+            if (response.IsSuccessStatusCode) return response;
+            using (response)
+            {
+                if (response.StatusCode == HttpStatusCode.Unauthorized) throw InvalidSession();
+                FaceError error = null;
+                if (response.Content.Headers.ContentType?.MediaType == "application/json")
+                    error = JsonUtility.FromJson<FaceError>(await response.Content.ReadAsStringAsync());
+                throw new IdentityException(error?.detail ?? "El servicio facial no pudo completar la solicitud.");
+            }
+        }
 
         private static PlayerProfile ParseProfile(string json)
         {

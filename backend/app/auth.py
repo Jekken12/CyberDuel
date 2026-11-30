@@ -21,6 +21,9 @@ class Player:
     issuer: str
     subject: str
     username: str
+    session_id: str | None = None
+    expires: int = 0
+    otp_verified: bool = False
 
 
 def unauthenticated():
@@ -52,4 +55,9 @@ def authenticate(headers: HTTPAuthorizationCredentials | None = Depends(bearer))
             or not isinstance(scope, str) or PROFILE_SCOPE not in scope.split()):
         raise HTTPException(403, "El token no concede acceso al perfil.")
     username = claims.get("preferred_username")
-    return Player(ISSUER, subject, username if isinstance(username, str) else "")
+    session_id = claims.get("sid") or claims.get("session_state")
+    if not isinstance(session_id, str) or not 1 <= len(session_id) <= 255:
+        session_id = None
+    amr = claims.get("amr")
+    return Player(ISSUER, subject, username if isinstance(username, str) else "",
+                  session_id, int(claims["exp"]), isinstance(amr, list) and "otp" in amr)

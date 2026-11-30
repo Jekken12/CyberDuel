@@ -61,7 +61,7 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 
 ### Cuentas de jugador (develop)
 
-Con los servicios locales iniciados, **Acceso** permite registrarse o entrar con Keycloak en el navegador y cargar un perfil autenticado. TOTP se gestiona en la cuenta de Keycloak. Google requiere credenciales externas y la integración facial queda para una fase posterior. El acceso de visitante sigue disponible sin servicios. Consulta [instalación y pruebas](Docs/AUTH.md).
+En `develop`, **Acceso** permite registrarse o entrar con Keycloak en el navegador y cargar un perfil autenticado. Los participantes adultos pueden abrir **Perfil** en AEGIS o **Identidad** en GHOST para registrar voluntariamente su rostro. DeepFace compara una nueva captura 1:1 dentro de la cuenta y la foto autorizada aparece en la credencial de ambas facciones. El modo visitante funciona sin servicios ni cámara. [Identidad local y TOTP](Docs/AUTH.md) · [Registro, verificación y borrado facial](Docs/BIOMETRICS.md)
 
 ### Malware Delivery
 
@@ -143,9 +143,9 @@ El formato final contempla cinco rondas y una estrella por ronda ganada. La Rele
 | Unity 6000.6.4f1 y C# | Photon Fusion 2 para partidas por Internet |
 | Universal Render Pipeline (URP 17.6.0) | Despliegue de identidad para otros equipos por HTTPS |
 | UI Toolkit y TextMeshPro | Integración de Google pendiente de credenciales |
-| Input System 1.20.0 | DeepFace para verificación facial autorizada |
+| Input System 1.20.0 y DeepFace SFace en CPU | Validación de resistencia a suplantación con cámaras de la exposición |
 | Netcode for GameObjects 2.13.3 y Unity Transport 6.6.0 | AES-256-GCM, RSA-OAEP, RSA-PSS y X.509 |
-| Keycloak con OpenID Connect, PKCE y configuración TOTP | Verificación facial 1:1 y fotografía autorizada |
+| Keycloak con OpenID Connect, PKCE y TOTP. Fotografía autorizada y verificación facial 1:1 en `develop` | Despliegue HTTPS de la integración facial |
 | FastAPI y PostgreSQL en Docker Compose | Registro autoritativo de resultados |
 | SHA-256 en Data Corruption | Integración criptográfica con el backend |
 | Git y GitHub | HTTPS/TLS, Ubuntu Server y Keepalived |
@@ -166,7 +166,7 @@ En Unity Hub, selecciona **Add / Agregar proyecto desde disco** y abre la carpet
 
 Abre `Assets/Scenes/ProtocoloCero.unity` y pulsa **Play**. La escena `DuelArena.unity` corresponde al prototipo anterior y se conserva como referencia.
 
-Para probar cuentas locales, inicia Docker Desktop y ejecuta `infra/Start-Identity.ps1`. La [guía de identidad](Docs/AUTH.md) describe el registro, TOTP y la parada de los servicios.
+Para probar cuentas y biometría, inicia Docker Desktop y ejecuta `powershell -NoProfile -ExecutionPolicy Bypass -File infra/Start-Identity.ps1`. Abre la escena principal en Unity o usa `Builds/Development/CyberDuel.exe` después de compilar desde **Cyber Duel → Compilar desarrollo para Windows**. [Guía de identidad](Docs/AUTH.md) · [Biometría y pruebas](Docs/BIOMETRICS.md)
 
 Para compilar, abre **File → Build Profiles**, selecciona Windows de 64 bits y comprueba que `ProtocoloCero.unity` sea la primera escena habilitada. Guarda la compilación dentro de `Builds/`, que no se versiona en Git.
 
@@ -281,6 +281,7 @@ Para ejecutar las pruebas desde Unity, abre **Window → General → Test Runner
 - [Reglas y pruebas de Firewall Siege](Docs/FIREWALL.md)
 - [Reconstrucción y verificación de Data Corruption](Docs/DATA.md)
 - [Identidad local, Keycloak y perfiles](Docs/AUTH.md)
+- [Verificación facial y credenciales](Docs/BIOMETRICS.md)
 - [Arquitectura y conexión LAN](Docs/NETWORK.md)
 - [Distribución de tareas](Docs/TASKS.md)
 - [Créditos y licencias de recursos](Docs/ASSET_CREDITS.md)
