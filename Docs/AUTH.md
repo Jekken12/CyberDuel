@@ -26,11 +26,13 @@ El usuario de administración local es `local-admin`. Su contraseña está en `K
 
 1. Abre `Assets/Scenes/ProtocoloCero.unity` en Unity 6000.6.4f1 y pulsa **Play → Iniciar operación**.
 2. En **Acceso**, pulsa **Crear cuenta**. Completa el registro en la página de Keycloak que abre el navegador. Usa un alias o usuario de prueba sin datos personales. La demo local exige 12 caracteres de contraseña y no envía verificación por correo ni recuperación. Para repetir el acceso pulsa **Iniciar sesión** y usa usuario o correo con su contraseña.
-3. Vuelve a Unity después del callback. El juego valida la sesión, obtiene el perfil de FastAPI y permite elegir AEGIS o GHOST. La credencial muestra el alias del perfil, avatar autorizado, facción, ID, estado de autenticación, rango y victorias. Las victorias locales se muestran por separado de las estadísticas registradas.
+3. Vuelve a Unity después del callback. El acceso tradicional permite elegir AEGIS o GHOST después de cargar el perfil. **Acceso biométrico** requiere además una coincidencia facial en esa sesión antes de elegir facción. **Registrar identidad biométrica** vuelve a la pantalla de acceso tras el registro y el cierre en Keycloak. Pulsa la credencial del escritorio para ampliar el retrato y consultar los estados de seguridad y las estadísticas. [Flujos biométricos](BIOMETRICS.md)
 4. Abre **Perfil** o **Identidad → Gestión de cuenta** para gestionar la cuenta en el navegador. En **Seguridad de la cuenta → Inicio de sesión**, configura **Authenticator application** para enrolar TOTP. La credencial indica **TOTP comprobado** únicamente si el token de acceso firmado contiene `amr` con el método `otp`. La configuración existente puede omitir esa evidencia.
 5. Usa **Cerrar sesión** en el escritorio y confirma en el navegador. La estación descarta la sesión local de inmediato. Si cierras la pestaña antes de confirmar, Keycloak puede mantener su sesión. FastAPI valida los JWT en cada petición, pero el cierre de Keycloak no revoca instantáneamente un JWT ya emitido. Su vigencia es de hasta 15 minutos. Unity exige iniciar sesión otra vez al expirar.
 
 El cliente público `cyberduel-unity` usa Authorization Code con PKCE S256, `state`, `nonce` y el callback exacto `http://127.0.0.1:8765/callback`. El retorno de cierre es `http://127.0.0.1:8765/logout`. La estación abre el navegador del sistema y no guarda tokens en archivos ni preferencias.
+
+El alias público admite de 2 a 20 letras, números, espacios, guiones y guiones bajos. **Perfil** o **Identidad → Modificar alias** actualiza el perfil en PostgreSQL y la credencial en Unity. El identificador de seguridad sigue siendo el emisor y sujeto firmados de Keycloak. Para perfiles anteriores a la marca de alias personalizado, el servidor compara el valor guardado con los alias predeterminados de la cuenta. Conserva los valores guardados y ofrece elegir alias a las cuentas de Google cuyo valor coincide con un predeterminado.
 
 ## Google
 
@@ -43,7 +45,7 @@ En una instalación nueva, Google requiere credenciales externas. Keycloak actú
 
 3. Entra a la consola local de Keycloak. Selecciona **cyberduel → Identity providers → Google** con el alias `google`. Copia el Client ID y Client Secret en Keycloak y guarda. Deja desactivada la opción de almacenar tokens de Google y comprueba que el proveedor esté habilitado. Mantén las credenciales en Keycloak local. No copies el JSON de Google Cloud al repositorio.
 4. Aplica la reparación de identidad descrita más abajo para conectar el flujo OTP al proveedor. Cambia `GOOGLE_CONFIGURED=true` en `infra/.env` y ejecuta otra vez el script de inicio para actualizar FastAPI. Este indicador solo confirma que el operador configuró el proveedor. Unity exige una sesión válida de Keycloak y un perfil autenticado incluso si el indicador está habilitado.
-5. En Unity pulsa **Continuar con Google**. Confirma que el navegador muestra Google y vuelve al juego solo si el acceso concluyó. Si no hay credenciales, la opción informa que la integración está pendiente.
+5. En Unity pulsa **Continuar con Google** y completa los factores solicitados. Si el perfil todavía usa un alias predeterminado, Unity muestra **Elige tu alias** antes de ofrecer AEGIS o GHOST. El formulario empieza vacío y guarda el alias en el perfil autenticado.
 
 Referencias: [OAuth web y redirecciones de Google](https://developers.google.com/identity/protocols/oauth2/web-server), [configuración del servidor Keycloak](https://www.keycloak.org/docs/latest/server_admin/) y [endpoints OIDC](https://www.keycloak.org/securing-apps/oidc-layers).
 

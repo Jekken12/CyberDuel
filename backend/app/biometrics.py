@@ -1,9 +1,11 @@
 import asyncio
+import hmac
 import json
 import math
 import os
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
+from uuid import UUID, uuid4
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -62,6 +64,49 @@ def status(player):
 def get_status(response: Response, player: Player = Depends(authenticate)):
     response.headers["Cache-Control"] = "no-store"
     return status(player)
+
+
+@router.post("/access/challenge")
+def access_challenge(response: Response, player: Player = Depends(authenticate)):
+    current = status(player)
+    if not current["configured"]:
+        raise HTTPException(503, "La biometría facial no está disponible para esta sesión.")
+    keys = (player.issuer, player.subject)
+    challenge = uuid4()
+    with connect() as db:
+        # Serialize issuance with enrollment and deletion for this account.
+        db.execute("SELECT 1 FROM player_profiles WHERE issuer = %s AND subject = %s FOR UPDATE", keys)
+        if not db.execute("SELECT 1 FROM player_biometrics WHERE issuer = %s AND subject = %s AND model = %s",
+                          (*keys, MODEL)).fetchone():
+            raise HTTPException(409, "Inicia sesión de forma tradicional y registra tu rostro desde Perfil o Identidad.")
+        db.execute("""DELETE FROM face_access_challenges
+                      WHERE issuer = %s AND subject = %s AND session_expires <= now()""", keys)
+        db.execute(
+            """INSERT INTO face_access_challenges (issuer, subject, session_id, challenge,
+                                                   challenge_expires, session_expires)
+               VALUES (%s, %s, %s, %s, LEAST(now() + interval '90 seconds', to_timestamp(%s)), to_timestamp(%s))
+               ON CONFLICT (issuer, subject, session_id) DO UPDATE
+               SET challenge = EXCLUDED.challenge, challenge_expires = EXCLUDED.challenge_expires""",
+            (*keys, player.session_id, challenge, player.expires, player.expires),
+        )
+    response.headers["Cache-Control"] = "no-store"
+    return {"challenge": str(challenge)}
+
+
+def consume_challenge(player, challenge, data):
+    context = associated_data(player, "access-replay:" + player.session_id)
+    key = bytes.fromhex(os.environ["BIOMETRICS_KEY_HEX"])
+    capture_tag = hmac.digest(key, context + data, "sha256")
+    with connect() as db:
+        consumed = db.execute(
+            """UPDATE face_access_challenges SET challenge = NULL, capture_tags = array_append(capture_tags, %s)
+               WHERE issuer = %s AND subject = %s AND session_id = %s AND challenge = %s
+                 AND challenge_expires > now() AND session_expires > now() AND NOT (%s = ANY(capture_tags))
+               RETURNING 1""",
+            (capture_tag, player.issuer, player.subject, player.session_id, challenge, capture_tag),
+        ).fetchone()
+    if not consumed:
+        raise HTTPException(409, "El reto venció, ya fue usado o la captura se repitió. Toma otra imagen.")
 
 
 def reserve(player, enroll):
@@ -149,7 +194,7 @@ async def read_capture(request):
     return bytes(data)
 
 
-async def capture(request, player, enroll):
+async def capture(request, player, enroll, challenge=None):
     key = cipher()
     if key is None or not player.session_id or not ready():
         raise HTTPException(503, "La biometría facial no está disponible para esta sesión.")
@@ -166,6 +211,8 @@ async def capture(request, player, enroll):
     try:
         pending = await run_in_threadpool(reserve, player, enroll)
         data = await read_capture(request)
+        if challenge is not None:
+            await run_in_threadpool(consume_challenge, player, challenge, data)
         return await run_in_threadpool(process, player, key, pending, data, media_type, enroll)
     finally:
         capture_slot.release()
@@ -179,6 +226,17 @@ async def enroll_face(request: Request, player: Player = Depends(authenticate)):
 @router.post("/verify")
 async def verify_face(request: Request, player: Player = Depends(authenticate)):
     return await capture(request, player, False)
+
+
+@router.post("/access/verify")
+async def verify_access(request: Request, response: Response, player: Player = Depends(authenticate)):
+    try:
+        challenge = UUID(request.headers.get("X-Face-Challenge", ""))
+    except ValueError:
+        raise HTTPException(400, "Falta un reto de acceso facial válido.") from None
+    result = await capture(request, player, False, challenge)
+    response.headers["Cache-Control"] = "no-store"
+    return {**result, "access_authorized": result["matched"] and result["face_status"] == "verified"}
 
 
 @router.get("/photo")

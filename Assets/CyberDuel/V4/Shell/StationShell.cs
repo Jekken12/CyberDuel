@@ -9,7 +9,7 @@ namespace CyberDuel.V4
     public sealed partial class StationShell : MonoBehaviour
     {
         public Texture2D menuArt, aegisStation, ghostStation, aegisWallpaper, ghostWallpaper, aegisEmblem, ghostEmblem;
-        public enum ScreenId { Menu, Introduction, Access, Factions, Desktop, Operation }
+        public enum ScreenId { Menu, Introduction, Access, Factions, Desktop, Operation, AccountAccess }
         public ScreenId Screen { get; private set; }
         public bool Ghost { get; private set; }
         public string Alias { get; private set; } = "";
@@ -65,6 +65,11 @@ namespace CyberDuel.V4
 
         void Update()
         {
+            if (pendingAccount?.IsActive == false)
+            {
+                Access();
+                root.Q<Label>("access-status").text = "La sesión expiró. Inicia sesión para continuar.";
+            }
             if (account?.IsActive == false && (faceModal != null || facePhoto || photoFlow != null))
             {
                 CloseFaceModal();
@@ -88,7 +93,7 @@ namespace CyberDuel.V4
             {
                 string now = DateTime.Now.ToString("HH:mm");
                 if (osClock.text != now) osClock.text = now;
-                if (identityCaption != null && identityCaption.text != IdentityCaption)
+                if (credential != null && credential.Authentication.text != IdentityCaption)
                 {
                     RefreshCredential();
                     osConnection.text = DesktopConnection;
@@ -102,7 +107,7 @@ namespace CyberDuel.V4
             CloseFaceModal();
             operation?.Dispose(); operation = null;
             root.Clear(); windows.Clear(); overlay = null; layers = null; osClock = null; osConnection = null;
-            identityCaption = null; faceCaption = null; credentialPhoto = null; credentialIcon = null;
+            credential = null; expandedCredential = null;
             pageStart = Time.unscaledTime; Screen = screen;
             surface = Box(root,"surface"); surface.EnableInClassList("ghost", Ghost);
             backdrop = Box(surface,"backdrop");
@@ -166,6 +171,7 @@ namespace CyberDuel.V4
         public void ShowMenu()
         {
             CancelIdentityFlow();
+            pendingAccount = null;
             if (room && room.Active) room.Cancel();
             Base(ScreenId.Menu,menuArt);
             var nav = Box(surface,"menu-content");
@@ -236,17 +242,29 @@ namespace CyberDuel.V4
         }
         void Access()
         {
+            CancelIdentityFlow();
+            pendingAccount = null;
+            if (account != null)
+            {
+                account = null;
+                Alias = "";
+                ClearFacePhoto();
+            }
             Base(ScreenId.Access,menuArt);
-            var body=Box(surface,"access-card");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("access-scroll");
+            surface.Add(scroll);
+            var body=Box(scroll,"access-card"); body.AddToClassList("access-options");
             Text(body,"PROTOCOLO CERO   /   ACCESO","eyebrow"); Text(body,"Acceso a la estación","h1");
             Text(body,"Accede con una cuenta de Cyber Duel o juega como visitante sin conexión.","paragraph");
             var warning=Text(body,"","form-warning");
+            warning.name="access-status";
             BuildIdentityActions(body, warning);
             Text(body,"Alias de visitante","subhead");
             var field=new TextField {name="guest-alias",value=Alias,maxLength=20}; field.AddToClassList("entry"); body.Add(field);
             Action go=()=>{
                 string name=field.value.Trim();
-                if (name.Length<2 || Array.Exists(name.ToCharArray(), c=>!(char.IsLetterOrDigit(c)||c==' '||c=='-'||c=='_')))
+                if (!ValidAlias(name))
                 { warning.text="Usa de 2 a 20 letras, números, espacios, guiones o guiones bajos."; field.Focus(); return; }
                 CancelIdentityFlow();
                 account = null;
@@ -260,6 +278,7 @@ namespace CyberDuel.V4
         }
         void PickFaction()
         {
+            if (pendingAccount != null) return;
             Base(ScreenId.Factions,menuArt);
             var stage=Box(surface,"selection"); Text(stage,"PROTOCOLO CERO   /   OPERACIONES","eyebrow");
             Text(stage,"Elige tu facción","h1"); var cards=Box(stage,"faction-cards");

@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using UnityEngine;
@@ -20,6 +21,123 @@ namespace CyberDuel.V4.Tests
 {
     public sealed class IdentityStationTests
     {
+        [UnityTest]
+        public IEnumerator BiometricRegistrationReturnsToAccessAndLoginRequiresFreshMatch()
+        {
+            string fixture = Environment.GetEnvironmentVariable("CYBERDUEL_CREDENTIAL_FIXTURE");
+            if (!Environment.GetCommandLineArgs().Contains("-cyberIdentityLive") || string.IsNullOrEmpty(fixture))
+                Assert.Ignore("Requiere el servicio local y retratos de prueba autorizados.");
+            string photos = Path.GetDirectoryName(fixture);
+            yield return SceneManager.LoadSceneAsync("ProtocoloCero");
+            yield return null;
+            var shell = Object.FindAnyObjectByType<StationShell>();
+            var root = shell.GetComponent<UIDocument>().rootVisualElement;
+            string user = "qa-bio-" + Guid.NewGuid().ToString("N").Substring(0, 10);
+            string password = Guid.NewGuid().ToString("N") + "aA9!";
+            using var browser = new LoopbackBrowser();
+            Task browserTask = null;
+            const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(StationShell).GetField("accountBrowser", members).SetValue(shell,
+                (Action<string>)(url => browserTask = BrowserForm(browser, url, user, user + "@example.test", password)));
+
+            Click("start"); Click("skip"); Click("biometric-register");
+            root.Q<TextField>("account-alias").value = "Alias de Prueba";
+            Click("confirm-alias");
+            yield return WaitFor(() => shell.Screen == StationShell.ScreenId.AccountAccess, "Cuenta creada");
+            Click("confirm-alias");
+            yield return WaitFor(() => root.Q<Button>("start-access-face") != null, "Alias guardado");
+            Click("start-access-face");
+            Assert.IsFalse(root.Q<Button>("face-authorize").enabledInHierarchy);
+            Assert.IsNull(root.Q<Image>("face-preview"));
+            Click("face-skip");
+            var pending = Session("pendingAccount");
+            var enroll = Submit(pending, true, fixture);
+            yield return WaitFor(() => enroll.IsCompleted, "Procesamiento de registro");
+            Complete(pending, true, enroll);
+            Assert.IsNotNull(root.Q<Label>("biometric-registration-complete"));
+            Assert.IsNull(Session("account"));
+            Click("finish-biometric-registration");
+            yield return WaitFor(() => root.Q<Label>("access-status")?.text.Contains("Ya puedes iniciar sesión") == true, "Cierre y regreso al acceso");
+
+            Click("login");
+            yield return WaitFor(() => shell.Screen == StationShell.ScreenId.Factions, "Acceso por contraseña");
+            Assert.AreEqual(pending.Profile.operator_id, Session("account").Profile.operator_id);
+            Assert.AreEqual("Alias de Prueba", shell.Alias);
+            Click("back-access"); Click("biometric-login");
+            yield return WaitFor(() => shell.Screen == StationShell.ScreenId.AccountAccess, "Identificación biométrica");
+            pending = Session("pendingAccount");
+            typeof(StationShell).GetMethod("PickFaction", members).Invoke(shell, null);
+            Assert.IsNull(root.Q<Button>("pick-aegis"));
+            Assert.IsNull(Session("account"));
+
+            yield return new WaitForSecondsRealtime(2.1f);
+            var different = Submit(pending, false, Path.Combine(photos, "other.jpg"));
+            yield return WaitFor(() => different.IsCompleted, "Comparación de rostro distinto");
+            Complete(pending, false, different);
+            Assert.AreEqual(StationShell.ScreenId.AccountAccess, shell.Screen);
+            Assert.IsNull(root.Q<Button>("pick-ghost"));
+
+            yield return new WaitForSecondsRealtime(2.1f);
+            var replay = Submit(pending, false, Path.Combine(photos, "other.jpg"));
+            yield return WaitFor(() => replay.IsCompleted, "Repetición de los mismos bytes");
+            Assert.IsInstanceOf<IdentityException>(replay.Exception?.GetBaseException());
+            Assert.That(replay.Exception.GetBaseException().Message, Does.Contain("captura se repitió"));
+
+            yield return new WaitForSecondsRealtime(2.1f);
+            var match = Submit(pending, false, Path.Combine(photos, "same.jpg"));
+            yield return WaitFor(() => match.IsCompleted, "Coincidencia de rostro");
+            Complete(pending, false, match);
+            Assert.AreEqual(StationShell.ScreenId.Factions, shell.Screen);
+            Click("pick-aegis"); Click("skip");
+            yield return WaitFor(() => root.Q<Image>("operator-photo")?.image != null, "Foto en AEGIS");
+            var portrait = root.Q<Image>("operator-photo").image;
+            Click("expand-credential");
+            Assert.AreSame(portrait, root.Q<Image>("operator-photo-expanded").image);
+            Assert.That(root.Q<Label>("expanded-face-status").text, Does.Contain("verificada"));
+            Click("close-modal"); Click("app-5"); Click("edit-alias");
+            root.Q<TextField>("account-alias").value = "correo@example.test";
+            Click("confirm-alias");
+            Assert.That(root.Q<Label>(className: "form-warning").text, Does.Contain("2 a 20"));
+            root.Q<TextField>("account-alias").value = "Alias actualizado";
+            Click("confirm-alias");
+            yield return WaitFor(() => shell.Alias == "Alias actualizado", "Cambio de alias");
+            Click("face-switch-faction"); Click("pick-ghost"); Click("skip");
+            Click("expand-credential");
+            Assert.AreSame(portrait, root.Q<Image>("operator-photo-expanded").image);
+            Click("close-modal"); Click("app-5"); Click("face-delete"); Click("face-confirm-delete");
+            yield return WaitFor(() => root.Q<Image>("operator-photo").image == null, "Borrado desde el escritorio");
+            Click("close-modal"); Click("logout"); Click("confirm-logout");
+            yield return WaitFor(() => root.Query<Label>().ToList().Any(l => l.text == "Sesión cerrada en Keycloak."), "Cierre final");
+
+            IdentitySession Session(string field) => (IdentitySession)typeof(StationShell).GetField(field, members).GetValue(shell);
+            Task Submit(IdentitySession session, bool registration, string image) =>
+                (Task)typeof(StationShell).GetMethod("SubmitFaceSample", members).Invoke(shell,
+                    new object[] { session, registration, true, File.ReadAllBytes(image), CancellationToken.None });
+            void Complete(IdentitySession session, bool registration, Task work)
+            {
+                Assert.IsTrue(work.IsCompletedSuccessfully, work.Exception?.GetBaseException().Message);
+                var receipt = work.GetType().GetProperty("Result").GetValue(work);
+                typeof(StationShell).GetMethod("CompletePendingFace", members).Invoke(shell, new[] { session, (object)registration, receipt });
+            }
+            void Click(string name)
+            {
+                var button = root.Q<Button>(name);
+                Assert.IsNotNull(button, name);
+                Assert.IsTrue(button.enabledInHierarchy, name);
+                using var evt = NavigationSubmitEvent.GetPooled();
+                evt.target = button;
+                button.SendEvent(evt);
+            }
+            IEnumerator WaitFor(Func<bool> check, string step)
+            {
+                double deadline = Time.realtimeSinceStartupAsDouble + 25;
+                while (!check() && browserTask?.IsFaulted != true && Time.realtimeSinceStartupAsDouble < deadline)
+                    yield return null;
+                Assert.IsFalse(browserTask?.IsFaulted == true, browserTask?.Exception?.GetBaseException().Message);
+                Assert.IsTrue(check(), step);
+            }
+        }
+
         [UnityTest]
         public IEnumerator RegistersLogsInUpdatesCredentialAndLogsOut()
         {

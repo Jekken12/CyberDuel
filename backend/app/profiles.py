@@ -33,6 +33,7 @@ class ProfileUpdate(BaseModel):
 class Profile(BaseModel):
     operator_id: str
     alias: str
+    alias_customized: bool
     faction: Faction | None = None
     avatar: Avatar
     rank: str
@@ -61,29 +62,35 @@ def migrate():
             db.execute(migration.read_text(encoding="utf-8"))
 
 
+def default_alias(username):
+    alias = "".join(c for c in username if c.isalnum() or c in " -_")[:20].strip()
+    return alias if valid_alias(alias) else "Operador"
+
+
 def profile(player: Player, update: ProfileUpdate | None = None) -> Profile:
     keys = (player.issuer, player.subject)
-    alias = "".join(c for c in player.username if c.isalnum() or c in " -_")[:20].strip()
-    if not valid_alias(alias):
-        alias = "Operador"
+    alias = default_alias(player.username.split("@", 1)[0])
     with connect() as db:
         db.execute(
-            """INSERT INTO player_profiles (issuer, subject, operator_id, alias)
-               VALUES (%s, %s, %s, %s) ON CONFLICT (issuer, subject) DO NOTHING""",
+            """INSERT INTO player_profiles (issuer, subject, operator_id, alias, alias_customized)
+               VALUES (%s, %s, %s, %s, false) ON CONFLICT (issuer, subject) DO NOTHING""",
             (*keys, uuid4(), alias),
         )
         if update is not None:
             db.execute(
                 """UPDATE player_profiles SET alias = COALESCE(%s, alias), faction = COALESCE(%s, faction),
-                   avatar = COALESCE(%s, avatar) WHERE issuer = %s AND subject = %s""",
-                (update.alias, update.faction, update.avatar, *keys),
+                   avatar = COALESCE(%s, avatar), alias_customized = CASE WHEN %s::text IS NOT NULL
+                   THEN true ELSE alias_customized END WHERE issuer = %s AND subject = %s""",
+                (update.alias, update.faction, update.avatar, update.alias, *keys),
             )
         row = db.execute(
-            """SELECT operator_id::text, alias, faction, avatar, rank, wins, losses,
+            """SELECT operator_id::text, alias, alias_customized, faction, avatar, rank, wins, losses,
                       CASE WHEN b.subject IS NULL THEN 'not_enrolled'
                            WHEN s.expires_at > now() THEN 'verified' ELSE 'enrolled' END AS face_status
                FROM player_profiles p LEFT JOIN player_biometrics b USING (issuer, subject)
                LEFT JOIN face_sessions s ON s.issuer = p.issuer AND s.subject = p.subject AND s.session_id = %s
                WHERE p.issuer = %s AND p.subject = %s""", (player.session_id, *keys),
         ).fetchone()
+    if row["alias_customized"] is None:
+        row["alias_customized"] = row["alias"] not in (alias, default_alias(player.username), "Operador")
     return Profile(**row, otp_verified=player.otp_verified)

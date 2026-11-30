@@ -21,14 +21,14 @@ namespace CyberDuel.V4
     {
         public string operator_id, alias, faction, avatar, rank, face_status;
         public int wins, losses;
-        public bool otp_verified;
+        public bool otp_verified, alias_customized;
     }
 
     [Serializable]
     internal sealed class FaceStatus
     {
         public string face_status;
-        public bool configured, matched;
+        public bool configured, matched, access_authorized;
     }
 
     public sealed class IdentitySession
@@ -69,6 +69,8 @@ namespace CyberDuel.V4
 
         [Serializable] private sealed class Health { public bool google_configured; }
         [Serializable] private sealed class FaceError { public string detail; }
+        [Serializable] private sealed class FaceChallenge { public string challenge; }
+        [Serializable] private sealed class AliasChange { public string alias; }
         [Serializable] private sealed class TokenReply { public string access_token, id_token, token_type; public int expires_in; }
         [Serializable] private sealed class JwkSet { public Jwk[] keys; }
         [Serializable] private sealed class Jwk { public string kid, kty, alg, use, n, e; }
@@ -135,13 +137,30 @@ namespace CyberDuel.V4
                 new StringContent(json, Encoding.UTF8, "application/json")));
         }
 
+        internal async Task<PlayerProfile> SaveAlias(IdentitySession session, string alias, CancellationToken cancel)
+        {
+            if (!session.IsActive) throw InvalidSession();
+            var json = JsonUtility.ToJson(new AliasChange { alias = alias });
+            return ParseProfile(await Request(HttpMethod.Put, Api + "/me/profile", cancel, session.accessToken,
+                new StringContent(json, Encoding.UTF8, "application/json")));
+        }
+
+        internal async Task<FaceStatus> VerifyAccess(IdentitySession session, byte[] photo, CancellationToken cancel)
+        {
+            using var response = await FaceRequest(session, HttpMethod.Post, "/access/challenge", cancel);
+            var reply = JsonUtility.FromJson<FaceChallenge>(await response.Content.ReadAsStringAsync());
+            if (reply == null || !Guid.TryParse(reply.challenge, out _))
+                throw new IdentityException("El servidor no devolvió un reto facial válido.");
+            return await RequestFace(session, HttpMethod.Post, "/access/verify", cancel, photo, reply.challenge);
+        }
+
         private static async Task<PlayerProfile> GetProfile(IdentitySession session, CancellationToken cancel) =>
             ParseProfile(await Request(HttpMethod.Get, Api + "/me", cancel, session.accessToken));
 
         internal async Task<FaceStatus> RequestFace(IdentitySession session, HttpMethod method, string suffix,
-            CancellationToken cancel, byte[] photo = null)
+            CancellationToken cancel, byte[] photo = null, string challenge = null)
         {
-            using var response = await FaceRequest(session, method, suffix, cancel, photo);
+            using var response = await FaceRequest(session, method, suffix, cancel, photo, challenge);
             var result = JsonUtility.FromJson<FaceStatus>(await response.Content.ReadAsStringAsync());
             if (result == null || (result.face_status != "not_enrolled" &&
                 result.face_status != "enrolled" && result.face_status != "verified"))
@@ -158,11 +177,12 @@ namespace CyberDuel.V4
         }
 
         private static async Task<HttpResponseMessage> FaceRequest(IdentitySession session, HttpMethod method,
-            string suffix, CancellationToken cancel, byte[] photo = null)
+            string suffix, CancellationToken cancel, byte[] photo = null, string challenge = null)
         {
             if (!session.IsActive) throw InvalidSession();
             using var request = new HttpRequestMessage(method, Api + "/me/face" + suffix);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.accessToken);
+            if (challenge != null) request.Headers.Add("X-Face-Challenge", challenge);
             if (photo != null)
             {
                 request.Headers.Add("X-Face-Consent", "adult-v1");

@@ -51,11 +51,18 @@ namespace CyberDuel.V4.Tests
                 Click("settings");yield return null;Assert.IsNotNull(root.Q<Toggle>("reduce-effects"));Click("close-modal");
                 Click("start");Assert.AreEqual(StationShell.ScreenId.Introduction,app.Screen);Click("skip");
                 yield return Page("02_Authentication","guest");
+                foreach (var action in new[] { "login", "google", "biometric-login", "biometric-register", "register" })
+                {
+                    var button = root.Q<Button>(action);
+                    Assert.IsNotNull(button, action);
+                    Assert.IsTrue(root.worldBound.Contains(button.worldBound.min) && root.worldBound.Contains(button.worldBound.max), action);
+                }
                 Click("guest");Assert.AreEqual(StationShell.ScreenId.Access,app.Screen);
                 root.Q<TextField>("guest-alias").value="Vega";Click("guest");
                 yield return Page("03_FactionSelection","pick-ghost");
                 Click("pick-aegis");Click("skip");
                 yield return Page("04_AegisDesktop","desktop-work");Assert.AreEqual("Vega",app.Alias);
+                yield return ExpandedCredential("04_AegisCredential", "AEGIS");
                 Click("desktop-work");yield return Page("06_WorkFolder","launch-training");
                 var win=root.Q("window-0");var grip=win.Q(className:"window-grip");
                 var from=grip.worldBound.center;
@@ -85,6 +92,7 @@ namespace CyberDuel.V4.Tests
                 Click("window-0-close");
                 yield return Page("05_GhostDesktop","desktop-work");
                 Assert.IsTrue(app.Ghost);
+                yield return ExpandedCredential("05_GhostCredential", "GHOST");
                 Click("app-0");Click("launch-training");
                 yield return StartTraining();
                 yield return Page("07_MalwareDelivery_BlackHat","op-file-0");
@@ -93,6 +101,18 @@ namespace CyberDuel.V4.Tests
             {
                 panel.targetTexture=previous;frame.Release();Object.Destroy(frame);
             }
+        }
+
+        IEnumerator ExpandedCredential(string page, string faction)
+        {
+            Click("expand-credential");
+            yield return Page(page, "expanded-credential");
+            var card = root.Q("expanded-credential");
+            Assert.IsTrue(root.worldBound.Contains(card.worldBound.min) && root.worldBound.Contains(card.worldBound.max));
+            Assert.AreEqual("Visitante · sin verificar", card.Q<Label>("expanded-auth-status").text);
+            Assert.IsTrue(card.Q<Label>(className: "credential-role").text.StartsWith(faction));
+            Assert.Greater(card.Q(className: "avatar").resolvedStyle.width, root.Q("expand-credential").Q(className: "avatar").resolvedStyle.width);
+            Click("close-modal");
         }
         IEnumerator StartTraining()
         {

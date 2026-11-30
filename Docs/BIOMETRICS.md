@@ -13,12 +13,18 @@
 
 Para ejecutar Unity, Docker, PostgreSQL y Keycloak en paralelo, reserva como punto de partida 16 GB de RAM en el equipo y 4 GB y dos núcleos para Docker. Usa una webcam con captura de 640 × 480 o superior. La primera inferencia incluye la carga de los modelos en memoria.
 
-## Registrar, verificar y borrar
+## Registro y acceso desde la pantalla inicial
+
+1. Para crear una cuenta, pulsa **Registrar identidad biométrica**, propone un alias y continúa al formulario de Keycloak. El navegador gestiona el usuario, la contraseña y los datos exigidos por el realm. Keycloak solicita TOTP únicamente si la política aplicable lo requiere.
+2. Al volver, guarda el alias, lee el consentimiento para adultos y elige **Autorizar cámara**. Captura un solo rostro y confirma. Cuando aparezca **Usuario registrado correctamente**, pulsa **Finalizar registro** y confirma el cierre en el navegador. Unity vuelve al acceso para que puedas iniciar sesión por cualquiera de las modalidades compatibles.
+3. Si ya tienes un rostro registrado, pulsa **Acceso biométrico**. Identifica tu cuenta en Keycloak, completa los factores que pida y autoriza la webcam en Unity. Una coincidencia habilita **Elegir facción**. Si falla, toma otra captura dentro del límite de intentos o vuelve al acceso. Si la cuenta carece de rostro, entra por **Iniciar sesión** y regístralo en **Perfil** o **Identidad**.
+
+## Herramientas del escritorio
 
 1. Inicia sesión por contraseña o Google y completa el desafío TOTP que solicite Keycloak. Elige una facción. **Continuar como visitante** permite usar todas las operaciones sin cámara y sin servicios.
 2. Abre **Perfil** en AEGIS o **Identidad** en GHOST y pulsa **Registrar rostro**. Lee para qué se usa el retrato y la representación facial. El registro es voluntario y se reserva a personas de al menos 18 años. Durante la exposición, ofrece el modo visitante o el acceso de cuenta sin registro facial a menores.
 3. Marca el consentimiento y pulsa **Autorizar cámara**. Permite el acceso en Windows si aparece la solicitud. Si hay varias cámaras, selecciona la que usarás. Con buena luz, centra un solo rostro dentro del marco. Pulsa **Capturar**, revisa la imagen y pulsa **Confirmar registro**. Puedes elegir **Repetir captura** u **Omitir**.
-4. Comprueba **Rostro registrado** y el retrato en la credencial superior derecha. Desde **Perfil** o **Identidad**, usa **Cambiar facción** con la sala LAN cerrada y entra en la otra estación. La credencial usa la misma fotografía y actualiza el rol ficticio de White Hat o Black Hat.
+4. Comprueba **Rostro registrado** en la credencial superior derecha. Pulsa la tarjeta para ampliar el retrato y consultar los detalles de seguridad. Desde **Perfil** o **Identidad**, usa **Cambiar facción** con la sala LAN cerrada. La credencial de la otra estación usa la misma fotografía y actualiza el rol ficticio de White Hat o Black Hat.
 5. Pulsa **Verificar identidad facial** y autoriza una captura nueva. La credencial muestra **Identidad facial verificada en esta sesión** al recibir una coincidencia del servidor. Si falla, vuelve a capturar dentro del límite de intentos. Al iniciar otra sesión, la cuenta conserva el registro y debe realizar una nueva verificación.
 6. Pulsa **Eliminar datos biométricos → Eliminar datos**. Se borran el retrato, la representación y las verificaciones faciales asociadas a ese registro. Ambas facciones vuelven al avatar de catálogo.
 
@@ -45,10 +51,14 @@ El backend usa ONNX Runtime 1.23.2 con `CPUExecutionProvider`, OpenCV contrib he
 | GET | `/me/face` | Estado del rostro y disponibilidad de configuración |
 | POST | `/me/face/enroll` | Registra la representación y el retrato de la cuenta |
 | POST | `/me/face/verify` | Compara la captura con la referencia de la cuenta |
+| POST | `/me/face/access/challenge` | Emite un reto de un solo uso para la cuenta y sesión autenticadas |
+| POST | `/me/face/access/verify` | Consume el reto, compara la captura y autoriza el acceso facial si hay coincidencia |
 | GET | `/me/face/photo` | JPEG privado del titular, con `Cache-Control: private, no-store` |
 | DELETE | `/me/face` | Elimina la referencia, la foto y las verificaciones |
 
 Todas las rutas validan el token de acceso de Keycloak. Las peticiones de captura envían la imagen como cuerpo y `X-Face-Consent: adult-v1` tras el consentimiento. El emisor, el sujeto y el identificador de sesión se toman del token firmado. La coincidencia persiste para esa sesión hasta que expira el token, se borra el rostro o una comparación posterior de la sesión difiere. TOTP se muestra como comprobado solo con el método `otp` en el `amr` firmado.
+
+El acceso inicial también envía `X-Face-Challenge`. El reto caduca en un máximo de 90 segundos y la API bloquea el reenvío de los mismos bytes en una sesión mediante un HMAC ligado a esa cuenta y sesión. Las marcas expiran con la sesión y se limpian en el siguiente acceso biométrico de la cuenta o al borrar el registro. MiniFASNet aplica una comprobación pasiva. Volver a codificar una imagen o presentarla ante la cámara son escenarios distintos que requieren validar la resistencia con los dispositivos de la demostración.
 
 ## Verificación en el equipo de presentación
 

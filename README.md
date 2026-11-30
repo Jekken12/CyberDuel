@@ -61,7 +61,7 @@ No necesitas instalar Unity para jugar. Mantén juntos el ejecutable y todos los
 
 ### Cuentas de jugador (develop)
 
-En `develop`, **Acceso** permite registrarse o entrar con Keycloak en el navegador y cargar un perfil autenticado. Los participantes adultos pueden abrir **Perfil** en AEGIS o **Identidad** en GHOST para registrar voluntariamente su rostro. DeepFace compara una nueva captura 1:1 dentro de la cuenta y la foto autorizada aparece en la credencial de ambas facciones. El modo visitante funciona sin servicios ni cámara. [Identidad local y TOTP](Docs/AUTH.md) · [Registro, verificación y borrado facial](Docs/BIOMETRICS.md)
+En `develop`, **Acceso** ofrece el inicio tradicional, Google, acceso biométrico, creación de cuenta, registro biométrico y modo visitante. El acceso biométrico pide autenticarse en Keycloak y verificar una captura 1:1 con DeepFace antes de elegir facción. Al entrar con Google por primera vez puedes elegir un alias público. En AEGIS y GHOST puedes pulsar tu credencial para ampliar el retrato y consultar los estados de seguridad. El modo visitante funciona sin servicios ni cámara. [Identidad local, alias y TOTP](Docs/AUTH.md) · [Registro, acceso y borrado facial](Docs/BIOMETRICS.md)
 
 ### Malware Delivery
 

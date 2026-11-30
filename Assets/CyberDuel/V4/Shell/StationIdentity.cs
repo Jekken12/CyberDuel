@@ -10,16 +10,12 @@ namespace CyberDuel.V4
         private readonly IdentityClient identity = new();
         private Action<string> accountBrowser = Application.OpenURL;
         private IdentitySession account;
+        private IdentitySession pendingAccount;
         private CancellationTokenSource identityFlow;
         private Texture2D facePhoto;
         private CancellationTokenSource photoFlow;
-        private Label identityCaption;
-        private Label faceCaption;
-        private Image credentialPhoto;
-        private VisualElement credentialIcon;
         private string IdentityCaption => account == null ? "Visitante · sin verificar" :
-            !account.IsActive ? "Sesión expirada" :
-            account.Profile.otp_verified ? "Autenticada · TOTP comprobado" : "Cuenta autenticada";
+            !account.IsActive ? "Sesión expirada" : "Cuenta autenticada";
         private string FaceCaption => account?.IsActive != true ? "" : account.Profile.face_status switch
         {
             "verified" => "Identidad facial verificada en esta sesión",
@@ -38,13 +34,18 @@ namespace CyberDuel.V4
         private void BuildIdentityActions(VisualElement body, Label status)
         {
             var buttons = Box(body, "identity-actions");
-            ActionButton(buttons, "login", "Iniciar sesión", "lock-keyhole", () => BeginAccount(IdentityMode.Login, status));
-            ActionButton(buttons, "register", "Crear cuenta", "user-round", () => BeginAccount(IdentityMode.Register, status));
-            ActionButton(buttons, "google", "Continuar con Google", "", () => BeginAccount(IdentityMode.Google, status));
-            Text(body, "Las cuentas se gestionan en el navegador. Google requiere configuración local.", "small");
+            var signIn = Box(buttons, "access-option-row");
+            ActionButton(signIn, "login", "Iniciar sesión", "lock-keyhole", () => BeginAccount(IdentityMode.Login, status));
+            ActionButton(signIn, "google", "Continuar con Google", "", () => BeginAccount(IdentityMode.Google, status));
+            var biometric = Box(buttons, "access-option-row");
+            ActionButton(biometric, "biometric-login", "Acceso biométrico", "scan-line", () => BeginAccount(IdentityMode.Login, status, true));
+            ActionButton(biometric, "biometric-register", "Registrar identidad biométrica", "fingerprint", BeginBiometricRegistration);
+            var registration = Box(buttons, "access-option-row");
+            ActionButton(registration, "register", "Crear cuenta", "user-round", () => BeginAccount(IdentityMode.Register, status));
+            Text(body, "Identificación de cuenta en el navegador.", "small");
         }
 
-        private async void BeginAccount(IdentityMode mode, Label status)
+        private async void BeginAccount(IdentityMode mode, Label status, bool biometric = false, string alias = null)
         {
             if (identityFlow != null)
             {
@@ -58,18 +59,23 @@ namespace CyberDuel.V4
             {
                 var session = await identity.SignIn(mode, url =>
                 {
-                    status.text = "Completa el acceso en el navegador.";
+                    status.text = biometric && mode == IdentityMode.Login
+                        ? "Identifica tu cuenta en Keycloak y completa los factores que solicite."
+                        : "Completa el acceso en el navegador.";
                     accountBrowser(url);
                 }, flow.Token);
-                if (flow.IsCancellationRequested || !this || Screen != ScreenId.Access) return;
-                ClearFacePhoto();
-                account = session;
-                Alias = session.Profile.alias;
-                Wins = 0;
-                sessionNumber = 0;
-                activity.Clear();
-                PickFaction();
-                if (session.Profile.face_status is "enrolled" or "verified") LoadFacePhoto(session);
+                if (flow.IsCancellationRequested || !this || status.panel == null || Screen != ScreenId.Access) return;
+                if (biometric)
+                {
+                    ShowBiometricAccess(session, mode == IdentityMode.Register, alias);
+                    return;
+                }
+                if (mode == IdentityMode.Google && !session.Profile.alias_customized)
+                {
+                    ShowGoogleAlias(session);
+                    return;
+                }
+                AcceptAccount(session);
             }
             catch (OperationCanceledException) when (flow.IsCancellationRequested) { }
             catch (IdentityException error) { if (status.panel != null) status.text = error.Message; }
@@ -78,6 +84,152 @@ namespace CyberDuel.V4
                 if (status.panel != null) status.text = "El acceso no está disponible. Comprueba los servicios o continúa como visitante.";
             }
             finally { EndFlow(flow); }
+        }
+
+        private void AcceptAccount(IdentitySession session)
+        {
+            if (!session.IsActive) { Access(); return; }
+            pendingAccount = null;
+            ClearFacePhoto();
+            account = session;
+            Alias = session.Profile.alias;
+            Wins = 0;
+            sessionNumber = 0;
+            activity.Clear();
+            PickFaction();
+            if (session.Profile.face_status is "enrolled" or "verified") LoadFacePhoto(session);
+        }
+
+        private static bool ValidAlias(string value) => value.Length >= 2 && value.Length <= 20 &&
+            Array.TrueForAll(value.ToCharArray(), c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_');
+
+        private void AliasEditor(VisualElement container, string initial, string buttonText, Action<string, Label> save)
+        {
+            Text(container, "Alias público", "subhead");
+            var field = new TextField { name = "account-alias", value = initial, maxLength = 20 };
+            field.AddToClassList("entry"); container.Add(field);
+            var status = Text(container, "", "form-warning");
+            Action confirm = () =>
+            {
+                string alias = field.value.Trim();
+                if (!ValidAlias(alias))
+                {
+                    status.text = "Usa de 2 a 20 letras, números, espacios, guiones o guiones bajos.";
+                    field.Focus();
+                    return;
+                }
+                save(alias, status);
+            };
+            ActionButton(container, "confirm-alias", buttonText, "check", confirm, "primary");
+            field.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Return) { confirm(); e.StopPropagation(); } });
+            field.Focus();
+        }
+
+        private async void PersistAlias(IdentitySession session, string alias, Label status, Action complete)
+        {
+            var form = status.parent;
+            if (!form.enabledInHierarchy) return;
+            form.SetEnabled(false);
+            status.text = "Guardando alias…";
+            using var flow = new CancellationTokenSource();
+            EventCallback<DetachFromPanelEvent> detach = _ => flow.Cancel();
+            form.RegisterCallback(detach);
+            try
+            {
+                var saved = await identity.SaveAlias(session, alias, flow.Token);
+                if (flow.IsCancellationRequested || !this || (account != session && pendingAccount != session)) return;
+                session.Profile.alias = saved.alias;
+                session.Profile.alias_customized = saved.alias_customized;
+                complete();
+            }
+            catch (Exception error)
+            {
+                if (status.panel != null) status.text = error is IdentityException ? error.Message : "No se pudo guardar el alias.";
+            }
+            finally
+            {
+                form.UnregisterCallback(detach);
+                form.SetEnabled(true);
+            }
+        }
+
+        private void BeginBiometricRegistration()
+        {
+            if (identityFlow != null) return;
+            var card = Modal("Registrar identidad biométrica");
+            Text(card, "Elige tu alias de juego. En Keycloak crearás tu cuenta con usuario y contraseña.", "paragraph");
+            card.RegisterCallback<DetachFromPanelEvent>(_ => CancelIdentityFlow());
+            AliasEditor(card, "", "Continuar en Keycloak", (alias, status) =>
+            {
+                if (identityFlow == null) BeginAccount(IdentityMode.Register, status, true, alias);
+            });
+        }
+
+        private VisualElement PendingAccess(IdentitySession session, string title)
+        {
+            pendingAccount = session;
+            Base(ScreenId.AccountAccess, menuArt);
+            var body = Box(surface, "access-card");
+            Text(body, "Cuenta identificada en Keycloak", "eyebrow");
+            Text(body, title, "h1");
+            return body;
+        }
+
+        private void ShowGoogleAlias(IdentitySession session)
+        {
+            var body = PendingAccess(session, "Elige tu alias");
+            Text(body, "Este nombre aparecerá en tu credencial y en las partidas.", "paragraph");
+            AliasEditor(Box(body), "", "Confirmar alias", (alias, status) =>
+                PersistAlias(session, alias, status, () => AcceptAccount(session)));
+            ActionButton(body, "cancel-account-access", "Volver al acceso", "chevron-left", Access, "quiet");
+        }
+
+        private void ShowBiometricAccess(IdentitySession session, bool enroll, string alias)
+        {
+            var body = PendingAccess(session, enroll ? "Registra tu rostro" : "Acceso biométrico");
+            var status = Text(body, "", "paragraph");
+            var controls = Box(body);
+            ActionButton(body, "cancel-account-access", "Volver al acceso", "chevron-left", Access, "quiet");
+            if (!enroll && session.Profile.face_status == "not_enrolled")
+            {
+                status.text = "Esta cuenta aún no tiene un rostro registrado. Entra con Iniciar sesión y elige Registrar rostro en Perfil o Identidad.";
+                return;
+            }
+            void Ready()
+            {
+                controls.Clear();
+                status.text = enroll ? "Guarda un retrato para esta cuenta con tu consentimiento." :
+                    "Verifica el rostro de esta cuenta para elegir tu facción.";
+                ActionButton(controls, "start-access-face", enroll ? "Registrar rostro" : "Verificar identidad facial",
+                    "webcam", () => FaceConsent(null, enroll, session), "primary");
+            }
+            if (!enroll || session.Profile.alias_customized) { Ready(); return; }
+            status.text = "Confirma el alias de la nueva cuenta.";
+            AliasEditor(controls, alias, "Guardar alias y continuar", (value, feedback) => PersistAlias(session, value, feedback, Ready));
+        }
+
+        private void CompletePendingFace(IdentitySession session, bool enroll, FaceStatus result)
+        {
+            if (pendingAccount != session || Screen != ScreenId.AccountAccess || !session.IsActive) return;
+            if (!enroll)
+            {
+                if (!result.access_authorized || !result.matched || result.face_status != "verified") return;
+                session.Profile.face_status = result.face_status;
+                AcceptAccount(session);
+                return;
+            }
+            if (result.face_status != "enrolled") return;
+            pendingAccount = null;
+            Base(ScreenId.AccountAccess, menuArt);
+            var body = Box(surface, "access-card");
+            Text(body, "Usuario registrado correctamente", "h1").name = "biometric-registration-complete";
+            Text(body, "Rostro detectado · Calidad aceptada · Comprobación pasiva completada", "small");
+            Text(body, "Tu cuenta y tu rostro están registrados. Finaliza la sesión y vuelve al acceso.", "paragraph");
+            ActionButton(body, "finish-biometric-registration", "Finalizar registro", "check", () =>
+            {
+                Access();
+                BrowserLogout(true);
+            }, "primary");
         }
 
         private void CancelIdentityFlow()
@@ -125,6 +277,19 @@ namespace CyberDuel.V4
             Text(content, "Puedes gestionar tu cuenta y configurar TOTP en Keycloak.", "small");
             ActionButton(content, "manage-account", "Gestión de cuenta", "settings", () => accountBrowser(IdentityClient.AccountUrl));
             if (!account.IsActive) return;
+            ActionButton(content, "edit-alias", "Modificar alias", "user-round", () =>
+            {
+                var session = account;
+                var card = Modal("Modificar alias");
+                AliasEditor(Box(card), Alias, "Guardar alias", (alias, status) =>
+                    PersistAlias(session, alias, status, () =>
+                    {
+                        Alias = session.Profile.alias;
+                        RefreshCredential();
+                        if (content.panel != null) ShowIdentityProfile(content);
+                        CloseModal();
+                    }));
+            });
             if (profile.face_status is "enrolled" or "verified")
             {
                 ActionButton(content, "face-verify", "Verificar identidad facial", "scan-line", () => FaceConsent(content, false));
@@ -138,24 +303,6 @@ namespace CyberDuel.V4
                 if (room.Active) room.Cancel();
                 PickFaction();
             }).SetEnabled(!room.Active);
-        }
-
-        private void RefreshCredential()
-        {
-            if (identityCaption != null) identityCaption.text = IdentityCaption;
-            if (faceCaption != null)
-            {
-                faceCaption.text = FaceCaption;
-                faceCaption.EnableInClassList("face-verified", account?.IsActive == true && account.Profile.face_status == "verified");
-                faceCaption.EnableInClassList("face-enrolled", account?.IsActive == true && account.Profile.face_status == "enrolled");
-                faceCaption.style.display = FaceCaption.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
-            }
-            if (credentialPhoto != null)
-            {
-                credentialPhoto.image = account?.IsActive == true ? facePhoto : null;
-                credentialPhoto.style.display = credentialPhoto.image ? DisplayStyle.Flex : DisplayStyle.None;
-                credentialIcon.style.display = credentialPhoto.image ? DisplayStyle.None : DisplayStyle.Flex;
-            }
         }
 
         private void ClearFacePhoto()
@@ -200,7 +347,7 @@ namespace CyberDuel.V4
             ActionButton(card, "confirm-logout", "Cerrar sesión", "power", SignOut, "primary");
         }
 
-        private async void SignOut()
+        private void SignOut()
         {
             bool browser = account != null;
             account = null;
@@ -210,7 +357,11 @@ namespace CyberDuel.V4
             sessionNumber = 0;
             activity.Clear();
             ShowMenu();
-            if (!browser) return;
+            if (browser) BrowserLogout();
+        }
+
+        private async void BrowserLogout(bool registration = false)
+        {
             var flow = new CancellationTokenSource();
             identityFlow = flow;
             var card = Modal("Cerrar sesión de Keycloak");
@@ -218,7 +369,15 @@ namespace CyberDuel.V4
             try
             {
                 await identity.Logout(accountBrowser, flow.Token);
-                if (status.panel != null) status.text = "Sesión cerrada en Keycloak.";
+                if (status.panel != null)
+                {
+                    if (registration)
+                    {
+                        CloseModal();
+                        root.Q<Label>("access-status").text = "Usuario registrado correctamente. Ya puedes iniciar sesión.";
+                    }
+                    else status.text = "Sesión cerrada en Keycloak.";
+                }
             }
             catch (OperationCanceledException) when (flow.IsCancellationRequested) { }
             catch (Exception)

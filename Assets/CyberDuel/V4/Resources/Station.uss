@@ -42,15 +42,18 @@
 .setting-row Slider {height:38px;}
 .toggle {font-size:22px;margin:20px 0;color:rgb(226,235,235);}
 .access-card {position:absolute;left:8%;top:12%;width:680px;}
+.access-scroll {position:absolute;left:0;right:0;top:0;bottom:0;}
+.access-options {position:relative;left:auto;top:auto;width:810px;max-width:92%;margin:62px 0 42px 7%;padding:32px 38px;}
 .entry,.ip-field,.port-field {margin:6px 0 10px 0;min-height:48px;}
 .unity-text-field__input {background-color:rgb(32,49,62);color:rgb(243,250,248);border-width:1px;border-radius:3px;border-color:rgb(86,116,129);padding:9px 14px;}
 .form-warning {font-size:18px;color:rgb(255,177,127);}
 .services {flex-direction:row;flex-wrap:wrap;margin:6px 0 16px 0;}
 .service {width:50%;flex-direction:row;align-items:center;min-height:47px;}
 .service .glyph {margin-right:10px;}
-.identity-actions {flex-direction:row;flex-wrap:wrap;margin:6px 0 9px 0;}
-.identity-actions .action {flex-shrink:0;margin:0 6px 6px 0;}
-.identity-actions .button-text {font-size:17px;}
+.identity-actions {margin:6px 0 9px 0;}
+.access-option-row {flex-direction:row;}
+.access-option-row .action {flex-grow:1;flex-basis:0;min-width:0;margin:0 8px 8px 0;}
+.identity-actions .button-text {font-size:20px;flex-shrink:1;}
 .boot-card {position:absolute;bottom:9%;left:7%;width:620px;}
 .track {height:5px;background-color:rgb(42,69,82);margin-bottom:18px;}
 .track-fill {height:100%;background-color:rgb(131,238,209);}
@@ -75,27 +78,37 @@
 .icon-button,.window-control {min-width:42px;min-height:38px;padding:7px;align-items:center;justify-content:center;background-color:rgba(94,119,133,.18);}
 .icon-button .glyph,.window-control .glyph,.dock-button .glyph {margin:0;}
 .desktop-body {flex-grow:1;overflow:hidden;}
-.credential {position:absolute;right:2.5%;top:4%;width:455px;background-color:rgba(227,239,237,.96);border-radius:10px;padding:21px 24px;color:rgb(19,48,62);border-top-width:4px;border-top-color:rgb(60,163,163);}
+.credential {position:absolute;right:2.5%;top:4%;width:552px;max-width:95%;margin:0;background-color:rgba(227,239,237,.97);border-width:0;border-radius:10px;padding:21px 24px;color:rgb(19,48,62);border-top-width:4px;border-top-color:rgb(60,163,163);}
+.credential:hover,.credential:focus {background-color:rgb(237,248,245);border-top-color:rgb(31,121,122);}
 .credential .small,.credential .id-number,.credential .eyebrow {color:rgb(49,86,94);}
 .credential .eyebrow {font-size:14px;letter-spacing:1px;}
 .credential .id-number {font-size:16px;}
 .ghost .credential {color:rgb(244,227,222);background-color:rgba(34,25,36,.97);border-top-color:rgb(229,102,118);border-radius:3px;}
+.ghost .credential:hover,.ghost .credential:focus {background-color:rgb(52,34,47);border-top-color:rgb(255,151,157);}
 .ghost .credential .small,.ghost .credential .id-number,.ghost .credential .eyebrow {color:rgb(217,175,184);}
-.person {margin:17px 0;}
-.avatar {width:72px;height:72px;flex-shrink:0;overflow:hidden;background-color:rgb(38,77,89);border-radius:36px;align-items:center;justify-content:center;margin-right:12px;}
-.ghost .avatar {background-color:rgb(83,48,64);border-radius:5px;}
+.credential .glyph { -unity-background-image-tint-color:rgb(49,86,94); }
+.ghost .credential .glyph, .credential .avatar .glyph { -unity-background-image-tint-color:rgb(220,234,237); }
+.credential-emblem {width:34px;height:34px;margin-right:14px;background-size:contain;background-repeat:no-repeat;background-position:center;}
+.person {margin:14px 0;}
+.avatar {width:120px;height:145px;flex-shrink:0;overflow:hidden;background-color:rgb(38,77,89);border-radius:8px;align-items:center;justify-content:center;margin-right:18px;}
+.ghost .avatar {background-color:rgb(83,48,64);}
 .credential-photo {position:absolute;top:0;bottom:0;left:0;right:0;}
 .person-data {flex-grow:1;flex-basis:0;min-width:0;}
-.station .person-name {font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.station .person-name {font-size:26px;white-space:normal;}
+.credential .person-name {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.station .credential-role {font-size:20px;-unity-font-style:bold;margin:8px 0 4px 0;}
 .card-emblem {width:68px;height:72px;}
-.id-footer {border-top-width:1px;border-top-color:rgba(91,116,126,.45);padding-top:12px;}
-.id-footer .small {font-size:16px;}
-.face-credential-state {font-size:16px;margin-top:8px;color:rgb(49,86,94);}
-.ghost .face-credential-state {color:rgb(217,175,184);}
-.face-credential-state.face-enrolled {color:rgb(94,67,12);-unity-font-style:bold;}
-.ghost .face-credential-state.face-enrolled {color:rgb(250,197,124);}
-.face-credential-state.face-verified {color:rgb(15,105,75);-unity-font-style:bold;}
-.ghost .face-credential-state.face-verified {color:rgb(140,240,190);}
+.credential-badges {flex-direction:row;flex-wrap:wrap;padding-top:8px;border-top-width:1px;border-top-color:rgba(91,116,126,.45);}
+.station .credential-badge {font-size:16px;padding:5px 9px;margin:3px 6px 0 0;border-radius:4px;background-color:rgb(210,225,226);color:rgb(44,70,81);}
+.station .credential-badge.credential-confirmed {background-color:rgb(194,233,214);color:rgb(17,87,58);}
+.station .credential-badge.credential-enrolled {background-color:rgb(249,230,190);color:rgb(106,65,22);}
+.ghost .credential-badge,.credential-detail-modal .credential-badge {background-color:rgb(52,60,71);color:rgb(225,235,238);}
+.ghost .credential-badge.credential-confirmed,.credential-detail-modal .credential-badge.credential-confirmed {background-color:rgb(27,67,58);color:rgb(161,239,204);}
+.ghost .credential-badge.credential-enrolled,.credential-detail-modal .credential-badge.credential-enrolled {background-color:rgb(83,63,43);color:rgb(255,218,161);}
+.credential-detail-modal {width:870px;max-width:95%;}
+.credential-detail-modal .avatar {width:220px;height:266px;margin-right:24px;}
+.credential-detail-modal .person-name {font-size:33px;}
+.credential-detail-modal .card-emblem {width:78px;height:84px;align-self:flex-start;}
 .face-modal {width:800px;max-width:96%;padding:26px 34px;}
 .face-consent {margin-bottom:16px;font-size:20px;}
 .face-consent .unity-toggle__text {white-space:normal;flex-shrink:1;}
@@ -112,6 +125,7 @@
 .face-commands .button-text {font-size:18px;}
 .face-progress {height:4px;margin-top:8px;background-color:rgb(42,69,82);overflow:hidden;}
 .face-progress-bar {position:absolute;top:0;bottom:0;width:28%;background-color:rgb(131,238,209);}
+.station .face-checks {font-size:17px;min-height:26px;color:rgb(181,202,209);}
 .aegis-launch,.ghost-launch {position:absolute;left:4%;top:7%;background-color:rgba(9,31,43,.82);border-radius:8px;padding:22px 30px;}
 .ghost-launch {left:8%;top:7%;border-radius:2px;background-color:rgba(36,22,32,.87);}
 .desktop-heading {font-size:34px;margin:5px 0 12px 0;}

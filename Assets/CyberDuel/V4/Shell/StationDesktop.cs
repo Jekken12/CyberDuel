@@ -13,6 +13,14 @@ namespace CyberDuel.V4
         bool inNetworkOperation;
         OperationKind selectedOperation;
         bool unread;
+        CredentialView credential, expandedCredential;
+
+        sealed class CredentialView
+        {
+            public Label Alias, Authentication, Otp, Face;
+            public VisualElement Avatar;
+            public Image Photo;
+        }
         string[] docs = {"Protocolo de acceso","Guía de operación","Política de invitados"};
 
         void ShowDesktop()
@@ -51,22 +59,80 @@ namespace CyberDuel.V4
 
         void Credential(VisualElement parent)
         {
-            var id=Box(parent,"credential"); var hdr=Box(id,"row-between");
-            Text(hdr,Ghost?"IDENTIDAD CLANDESTINA":"CREDENCIAL DE SEGURIDAD","eyebrow");Text(hdr,OperatorId,"id-number").name="operator-id";
-            var person=Box(id,"person"); var avatar=Box(person,"avatar");
-            credentialIcon=Icon(avatar,AccountAvatar,37);
-            credentialPhoto=new Image { name="operator-photo", scaleMode=ScaleMode.ScaleAndCrop };
-            credentialPhoto.AddToClassList("credential-photo"); avatar.Add(credentialPhoto);
-            var data=Box(person,"person-data");
-            var alias=Text(data,Alias,"person-name"); alias.tooltip=Alias; alias.enableRichText=false;
-            Text(data,Faction+"  /  "+(Ghost?"Black Hat":"White Hat"),"small");
-            Text(data,"Rango "+(account?.Profile.rank ?? (Wins>=3?"Sénior":"Inicial")),"small");
-            Picture(person,Ghost?ghostEmblem:aegisEmblem,"card-emblem");
-            var foot=Box(id,"id-footer");
-            identityCaption=Text(foot,IdentityCaption,"small"); identityCaption.name="operator-auth-status";
-            Text(foot,account == null ? Wins+" victorias" : account.Profile.wins+" victorias · "+Wins+" en sesión","small");
-            faceCaption=Text(id,FaceCaption,"face-credential-state"); faceCaption.name="operator-face-status";
+            var card = new Button(() => { Sound("open"); OpenCredential(); })
+            { name = "expand-credential", tooltip = "Ampliar credencial del operador" };
+            card.AddToClassList("credential");
+            parent.Add(card);
+            var header = Box(card, "row-between");
+            Text(header, Ghost ? "IDENTIDAD CLANDESTINA" : "CREDENCIAL DE SEGURIDAD", "eyebrow");
+            var marks = Box(header, "row");
+            Picture(marks, Ghost ? ghostEmblem : aegisEmblem, "credential-emblem");
+            Icon(marks, "maximize-2", 20);
+            credential = DrawCredential(card, false);
             RefreshCredential();
+        }
+
+        void OpenCredential()
+        {
+            var card = Modal("Credencial del operador");
+            card.name = "expanded-credential";
+            card.AddToClassList("credential-detail-modal");
+            expandedCredential = DrawCredential(card, true);
+            card.RegisterCallback<DetachFromPanelEvent>(_ => expandedCredential = null);
+            RefreshCredential();
+        }
+
+        CredentialView DrawCredential(VisualElement card, bool expanded)
+        {
+            var person = Box(card, "person");
+            var portrait = Box(person, "avatar");
+            var avatar = Icon(portrait, AccountAvatar, expanded ? 74 : 48);
+            var photo = new Image { name = expanded ? "operator-photo-expanded" : "operator-photo",
+                scaleMode = ScaleMode.ScaleAndCrop };
+            photo.AddToClassList("credential-photo"); portrait.Add(photo);
+            var data = Box(person, "person-data");
+            var alias = Text(data, Alias, "person-name"); alias.enableRichText = false;
+            Text(data, OperatorId, "id-number").name = expanded ? "expanded-operator-id" : "operator-id";
+            if (expanded && account != null) Text(data, account.Profile.operator_id, "small");
+            Text(data, Faction + "  /  " + (Ghost ? "Black Hat" : "White Hat"), "credential-role");
+            Text(data, "Rango " + (account?.Profile.rank ?? (Wins >= 3 ? "Sénior" : "Inicial")), "small");
+            Text(data, account == null ? $"{Wins} victorias en sesión" :
+                $"{account.Profile.wins} victorias · {account.Profile.losses} derrotas", "small");
+            if (expanded && account != null) Text(data, $"{Wins} victorias en esta sesión", "small");
+            if (expanded) Picture(person, Ghost ? ghostEmblem : aegisEmblem, "card-emblem");
+            var badges = Box(card, "credential-badges");
+            var auth = Text(badges, "", "credential-badge"); auth.name = expanded ? "expanded-auth-status" : "operator-auth-status";
+            var otp = Text(badges, "", "credential-badge"); otp.name = expanded ? "expanded-otp-status" : "operator-otp-status";
+            var face = Text(badges, "", "credential-badge"); face.name = expanded ? "expanded-face-status" : "operator-face-status";
+            return new CredentialView { Alias = alias, Authentication = auth, Otp = otp, Face = face, Avatar = avatar, Photo = photo };
+        }
+
+        private void RefreshCredential()
+        {
+            RefreshCredential(credential);
+            RefreshCredential(expandedCredential);
+        }
+
+        void RefreshCredential(CredentialView view)
+        {
+            if (view == null) return;
+            bool active = account?.IsActive == true;
+            bool otp = active && account.Profile.otp_verified;
+            string face = FaceCaption;
+            view.Alias.text = Alias;
+            view.Alias.tooltip = Alias;
+            view.Authentication.text = IdentityCaption;
+            view.Authentication.EnableInClassList("credential-confirmed", active);
+            view.Otp.text = "TOTP comprobado";
+            view.Otp.EnableInClassList("credential-confirmed", otp);
+            view.Otp.style.display = otp ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Face.text = face;
+            view.Face.EnableInClassList("credential-confirmed", active && account.Profile.face_status == "verified");
+            view.Face.EnableInClassList("credential-enrolled", active && account.Profile.face_status == "enrolled");
+            view.Face.style.display = face.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Photo.image = active ? facePhoto : null;
+            view.Photo.style.display = view.Photo.image ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Avatar.style.display = view.Photo.image ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         void OpenApp(int index)

@@ -32,9 +32,9 @@ namespace CyberDuel.V4
             if (paused) CloseFaceModal();
         }
 
-        private void FaceConsent(VisualElement profile, bool enroll)
+        private void FaceConsent(VisualElement profile, bool enroll, IdentitySession access = null)
         {
-            var session = account;
+            var session = access ?? account;
             if (session?.IsActive != true) return;
             var card = OpenFaceModal(enroll ? "Registrar rostro" : "Verificar identidad facial");
             Text(card, enroll
@@ -55,7 +55,7 @@ namespace CyberDuel.V4
             authorize = ActionButton(card, "face-authorize", "Autorizar cámara", "webcam", Authorize, "primary");
             authorize.SetEnabled(false);
             consent.RegisterValueChangedCallback(e => authorize.SetEnabled(e.newValue));
-            ActionButton(card, "face-skip", "Omitir", "arrow-right", CloseModal, "quiet");
+            ActionButton(card, "face-skip", access == null ? "Omitir" : "Volver", "arrow-right", CloseModal, "quiet");
 
             async void Authorize()
             {
@@ -68,13 +68,13 @@ namespace CyberDuel.V4
                 try
                 {
                     var result = await identity.RequestFace(session, HttpMethod.Get, "", flow.Token);
-                    if (!this || flow.IsCancellationRequested || account != session || !session.IsActive) return;
+                    if (!this || flow.IsCancellationRequested || !CurrentFaceSession(session, access != null)) return;
                     if (enroll != (result.face_status == "not_enrolled"))
                     {
-                        ApplyFaceStatus(profile, session, result, result.face_status != "not_enrolled");
-                        status.text = "El estado facial de tu cuenta cambió. Vuelve a abrir la opción desde tu perfil.";
+                        if (profile != null) ApplyFaceStatus(profile, session, result, result.face_status != "not_enrolled");
+                        status.text = "El estado facial cambió. Usa Perfil o Identidad desde el acceso tradicional.";
                     }
-                    else if (result.configured) FaceCapture(profile, session, enroll);
+                    else if (result.configured) FaceCapture(profile, session, enroll, access != null);
                     else status.text = "DeepFace aún no está preparado en el servicio local.";
                 }
                 catch (Exception error)
@@ -89,10 +89,13 @@ namespace CyberDuel.V4
             }
         }
 
-        private void FaceCapture(VisualElement profile, IdentitySession session, bool enroll)
+        private bool CurrentFaceSession(IdentitySession session, bool access) =>
+            session.IsActive && (access ? pendingAccount : account) == session;
+
+        private void FaceCapture(VisualElement profile, IdentitySession session, bool enroll, bool access)
         {
             CloseFaceModal();
-            if (!session.IsActive || account != session) return;
+            if (!CurrentFaceSession(session, access)) return;
             var card = OpenFaceModal(enroll ? "Captura de registro" : "Captura de verificación");
             var cameraHost = Box(card, "face-camera-host");
             var frame = Box(card, "face-preview");
@@ -102,9 +105,10 @@ namespace CyberDuel.V4
             var guide = Box(frame, "face-guide");
             guide.pickingMode = PickingMode.Ignore;
             var status = Text(card, "Solicitando acceso a la cámara…", "face-message");
+            var checks = Text(card, "", "face-checks");
             var commands = Box(card, "face-commands");
             var close = card.Q<Button>("close-modal");
-            var skip = ActionButton(commands, "face-skip", "Omitir", "x", CloseModal, "quiet");
+            var skip = ActionButton(commands, "face-skip", access ? "Volver" : "Omitir", "x", CloseModal, "quiet");
             var progress = Box(card, "face-progress");
             var sweep = Box(progress, "face-progress-bar");
             progress.style.visibility = Visibility.Hidden;
@@ -156,6 +160,7 @@ namespace CyberDuel.V4
                 if (card.panel == null || !session.IsActive || cameras.Count == 0) return;
                 StopCamera();
                 ClearFrame();
+                checks.text = "";
                 take.SetEnabled(false); repeat.SetEnabled(false); send.SetEnabled(false);
                 try
                 {
@@ -180,7 +185,7 @@ namespace CyberDuel.V4
                 StopCamera();
                 pixels = null;
                 take.SetEnabled(false); repeat.SetEnabled(true); send.SetEnabled(true);
-                Feedback("Revisa la captura antes de enviarla.");
+                Feedback("Captura realizada. Revisa la imagen antes de enviarla.");
                 Sound("key");
             }
 
@@ -192,16 +197,29 @@ namespace CyberDuel.V4
                 close.SetEnabled(false); skip.SetEnabled(false);
                 repeat.SetEnabled(false); send.SetEnabled(false); cameraHost.SetEnabled(false);
                 progress.style.visibility = Visibility.Visible;
-                Feedback(enroll ? "Procesando registro con DeepFace…" : "Comparando con el rostro de esta cuenta…");
+                Feedback("Procesando la captura con DeepFace…");
+                checks.text = "Detección facial · Comprobación de calidad · Antisuplantación";
                 try
                 {
-                    var result = await identity.RequestFace(session, HttpMethod.Post, enroll ? "/enroll" : "/verify", flow.Token, capture);
-                    if (!this || account != session || !session.IsActive || flow.IsCancellationRequested) return;
-                    ApplyFaceStatus(profile, session, result, enroll);
-                    bool success = enroll ? result.face_status == "enrolled" : result.matched && result.face_status == "verified";
+                    var result = await SubmitFaceSample(session, enroll, access, capture, flow.Token);
+                    if (!this || !CurrentFaceSession(session, access) || flow.IsCancellationRequested) return;
+                    if (profile != null) ApplyFaceStatus(profile, session, result, enroll);
+                    bool success = enroll ? result.face_status == "enrolled" :
+                        result.matched && result.face_status == "verified" && (!access || result.access_authorized);
+                    checks.text = "Rostro detectado · Calidad aceptada · Comprobación pasiva completada";
+                    if (success && access && enroll)
+                    {
+                        Sound("confirm");
+                        CompletePendingFace(session, enroll, result);
+                        return;
+                    }
                     Feedback(success ? (enroll ? "Rostro registrado. Tu fotografía aparecerá en la credencial." :
-                        "Identidad facial verificada en esta sesión.") : "Los rostros no coinciden. Puedes repetir la captura.",
+                        access ? "Identidad verificada. Acceso autorizado." : "Identidad facial verificada en esta sesión.") :
+                        access ? "Acceso denegado. Los rostros no coinciden." : "Los rostros no coinciden. Puedes repetir la captura.",
                         !success, success);
+                    if (success && access)
+                        ActionButton(commands, "continue-face-access", "Elegir facción", "arrow-right",
+                            () => CompletePendingFace(session, enroll, result), "primary");
                     Sound(success ? "confirm" : "error");
                     repeat.SetEnabled(!success);
                     cameraHost.SetEnabled(!success);
@@ -209,7 +227,8 @@ namespace CyberDuel.V4
                 catch (Exception error)
                 {
                     if (card.panel == null) return;
-                    Feedback(FaceRequestError(error), true);
+                    checks.text = "";
+                    Feedback((access && !enroll ? "Acceso denegado. " : "") + FaceRequestError(error), true);
                     Sound("error");
                     repeat.SetEnabled(true);
                     cameraHost.SetEnabled(true);
@@ -225,7 +244,7 @@ namespace CyberDuel.V4
 
             void OpenCamera()
             {
-                if (card.panel == null || account != session || !session.IsActive) return;
+                if (card.panel == null || !CurrentFaceSession(session, access)) return;
                 try
                 {
                     foreach (var device in WebCamTexture.devices) cameras.Add(device.name);
@@ -266,7 +285,7 @@ namespace CyberDuel.V4
                     if (first)
                     {
                         take.SetEnabled(true);
-                        Feedback("Coloca un solo rostro dentro del marco y mira hacia la cámara.");
+                        Feedback("Cámara autorizada. Centra un solo rostro y mira hacia la cámara.");
                     }
                 }
                 else if (!upright && now - started > 12)
@@ -284,6 +303,11 @@ namespace CyberDuel.V4
             });
             OpenCamera();
         }
+
+        private System.Threading.Tasks.Task<FaceStatus> SubmitFaceSample(IdentitySession session, bool enroll,
+            bool access, byte[] image, CancellationToken cancel) => access && !enroll
+                ? identity.VerifyAccess(session, image, cancel)
+                : identity.RequestFace(session, HttpMethod.Post, enroll ? "/enroll" : "/verify", cancel, image);
 
         private static void RefreshCameraFrame(WebCamTexture camera, ref Texture2D output,
             ref Color32[] source, ref Color32[] pixels)

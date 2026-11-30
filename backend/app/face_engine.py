@@ -46,7 +46,7 @@ def extract(data, media_type, make_photo=False, *, anti_spoofing=True):
 
     try:
         with Image.open(BytesIO(data), formats=["JPEG", "PNG"]) as image:
-            if Image.MIME[image.format] != media_type or getattr(image, "n_frames", 1) != 1:
+            if Image.MIME.get(image.format) != media_type or getattr(image, "n_frames", 1) != 1:
                 raise InvalidCapture("Usa una imagen JPEG o PNG de un solo fotograma.")
             if not all(160 <= n <= 1920 for n in image.size) or image.width * image.height > 2_100_000:
                 raise InvalidCapture("La resolución de la captura está fuera del intervalo admitido.")
@@ -78,7 +78,13 @@ def extract(data, media_type, make_photo=False, *, anti_spoofing=True):
         raise EngineUnavailable()
     photo = b""
     if make_photo:
-        portrait = Image.fromarray(cv2.cvtColor(aligned, cv2.COLOR_BGR2RGB))
+        # Keep room around the detected face. The original crop is independent of the embedding.
+        height, width = frame.shape[:2]
+        crop_w = min(width, round(height * 120 / 145), round(max(w * 1.45, h * 1.35 * 120 / 145)))
+        crop_h = round(crop_w * 145 / 120)
+        left = max(0, min(width - crop_w, x + (w - crop_w) // 2))
+        top = max(0, min(height - crop_h, y + (h - crop_h) // 2))
+        portrait = rgb.crop((left, top, left + crop_w, min(height, top + crop_h)))
         portrait.thumbnail((384, 384), Image.Resampling.LANCZOS)
         with BytesIO() as output:
             portrait.save(output, format="JPEG", quality=88)
