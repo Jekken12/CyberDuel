@@ -170,13 +170,6 @@ namespace CyberDuel.V4
             if (session.IsTraining) previousTrainingWinner = State.ghostWon;
             bool won = State.ghostWon == ghost;
             sound(won ? "victory" : "defeat");
-            var card = Panel(root, "op-result");
-            card.name = "op-results";
-            Text(card, session.IsTraining ? "ENTRENAMIENTO   /   RESULTADO" : "DUELO LAN   /   RESULTADO", "op-kicker");
-            var award = Panel(card, "op-award");
-            Icon(award, "star", "op-medal");
-            Text(award, "+1 ESTRELLA   /   " + (State.ghostWon ? "GHOST" : "AEGIS"), "op-award-name");
-            Text(card, won ? "Operación ganada" : "Operación perdida", "op-title");
             string detail = State.outcome switch
             {
                 OperationOutcome.PackageArrived => "El paquete llegó antes de que AEGIS completara la contención.",
@@ -185,7 +178,7 @@ namespace CyberDuel.V4
                 OperationOutcome.Disconnected => "La desconexión del adversario resolvió el encuentro.",
                 _ => "Una estación se retiró de la operación."
             };
-            Text(card, detail, "op-intro");
+            var card = ResultCard(root, session, won, detail);
             var stats = Panel(card, "op-score-row");
             Stat(stats, "Precisión AEGIS", State.Accuracy + " %");
             Stat(stats, "Puntos AEGIS", State.Points.ToString());
@@ -194,8 +187,24 @@ namespace CyberDuel.V4
             Text(card, "Inspeccionar los metadatos ayuda a detectar un paquete inesperado. Un cortafuegos limita conexiones y la cuarentena aísla archivos para analizarlos.", "op-lesson");
             if (session.IsTraining)
                 Text(card, "La facción ganadora obtiene una carga de interferencia para la próxima ronda.", "op-caption");
-            Btn(card, "Volver al escritorio", "op-primary", () => { if (!closed) completed?.Invoke(won); }).name = "op-return";
+            ResultReturn(card, () => { if (!closed) completed?.Invoke(won); });
         }
+
+        internal static VisualElement ResultCard(VisualElement root, IOperationSession session, bool won, string detail)
+        {
+            var card = Panel(root, "op-result");
+            card.name = "op-results";
+            Text(card, session.IsTraining ? "ENTRENAMIENTO   /   RESULTADO" : "DUELO LAN   /   RESULTADO", "op-kicker");
+            var award = Panel(card, "op-award");
+            Icon(award, "star", "op-medal");
+            Text(award, "+1 ESTRELLA   /   " + (session.State.ghostWon ? "GHOST" : "AEGIS"), "op-award-name");
+            Text(card, won ? "Operación ganada" : "Operación perdida", "op-title");
+            Text(card, detail, "op-intro");
+            return card;
+        }
+
+        internal static void ResultReturn(VisualElement card, Action action) =>
+            Btn(card, "Volver al escritorio", "op-primary", action).name = "op-return";
 
         private void Send(OperationAction action, int value = 0)
         {
@@ -236,7 +245,7 @@ namespace CyberDuel.V4
             return button;
         }
 
-        private static void Stat(VisualElement parent, string title, string value)
+        internal static void Stat(VisualElement parent, string title, string value)
         {
             var item = Panel(parent, "op-stat");
             Text(item, value, "op-stat-value");

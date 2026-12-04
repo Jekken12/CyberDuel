@@ -9,7 +9,7 @@ namespace CyberDuel.V4
     public sealed partial class StationShell : MonoBehaviour
     {
         public Texture2D menuArt, aegisStation, ghostStation, aegisWallpaper, ghostWallpaper, aegisEmblem, ghostEmblem;
-        public enum ScreenId { Menu, Introduction, Access, Factions, Desktop, Operation }
+        public enum ScreenId { Menu, Introduction, Access, Factions, Desktop, Operation, AccountAccess }
         public ScreenId Screen { get; private set; }
         public bool Ghost { get; private set; }
         public string Alias { get; private set; } = "";
@@ -31,7 +31,8 @@ namespace CyberDuel.V4
         static readonly string[] GhostApps = {"Trabajo","Consola","Herramientas","Archivos","Registro de operaciones","Identidad","Configuración"};
         static readonly string[] AppIcons = {"folder","terminal","shield-check","folder-open","file-text","user-round","settings"};
         string Faction => Ghost ? "GHOST" : "AEGIS";
-        string GuestId => "VIS-" + sessionNumber.ToString("X4");
+        string OperatorId => account == null ? "VIS-" + sessionNumber.ToString("X4") :
+            "PC-" + account.Profile.operator_id.Substring(0, 8).ToUpperInvariant();
         Color Accent => Ghost ? new Color32(255,115,137,255) : new Color32(105,222,210,255);
 
         void Start()
@@ -56,12 +57,24 @@ namespace CyberDuel.V4
 
         void OnDestroy()
         {
+            CancelIdentityFlow();
+            ClearFacePhoto();
             operation?.Dispose();
             if (room) { room.Changed -= RoomChanged; room.Started -= StartNetworkOperation; }
         }
 
         void Update()
         {
+            if (pendingAccount?.IsActive == false)
+            {
+                Access();
+                root.Q<Label>("access-status").text = "La sesión expiró. Inicia sesión para continuar.";
+            }
+            if (account?.IsActive == false && (faceModal != null || facePhoto || photoFlow != null))
+            {
+                CloseFaceModal();
+                ClearFacePhoto();
+            }
             float age = Time.unscaledTime - pageStart;
             if (Screen == ScreenId.Menu && backdrop != null)
             {
@@ -80,14 +93,21 @@ namespace CyberDuel.V4
             {
                 string now = DateTime.Now.ToString("HH:mm");
                 if (osClock.text != now) osClock.text = now;
+                if (credential != null && credential.Authentication.text != IdentityCaption)
+                {
+                    RefreshCredential();
+                    osConnection.text = DesktopConnection;
+                }
             }
             operation?.Tick();
         }
 
         void Base(ScreenId screen, Texture2D image)
         {
+            CloseFaceModal();
             operation?.Dispose(); operation = null;
             root.Clear(); windows.Clear(); overlay = null; layers = null; osClock = null; osConnection = null;
+            credential = null; expandedCredential = null;
             pageStart = Time.unscaledTime; Screen = screen;
             surface = Box(root,"surface"); surface.EnableInClassList("ghost", Ghost);
             backdrop = Box(surface,"backdrop");
@@ -150,6 +170,8 @@ namespace CyberDuel.V4
 
         public void ShowMenu()
         {
+            CancelIdentityFlow();
+            pendingAccount = null;
             if (room && room.Active) room.Cancel();
             Base(ScreenId.Menu,menuArt);
             var nav = Box(surface,"menu-content");
@@ -171,7 +193,7 @@ namespace CyberDuel.V4
         void ConfirmExit()
         {
             var c=Modal("Salir de la sesión");
-            Text(c,"Se cerrará la partida local de este visitante.","paragraph");
+            Text(c,"Se cerrará la partida local.","paragraph");
             ActionButton(c,"confirm-exit","Salir del juego","power",()=>{
 #if UNITY_EDITOR
                 UnityEditor.EditorApplication.isPlaying=false;
@@ -220,32 +242,43 @@ namespace CyberDuel.V4
         }
         void Access()
         {
+            CancelIdentityFlow();
+            pendingAccount = null;
+            if (account != null)
+            {
+                account = null;
+                Alias = "";
+                ClearFacePhoto();
+            }
             Base(ScreenId.Access,menuArt);
-            var body=Box(surface,"access-card");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("access-scroll");
+            surface.Add(scroll);
+            var body=Box(scroll,"access-card"); body.AddToClassList("access-options");
             Text(body,"PROTOCOLO CERO   /   ACCESO","eyebrow"); Text(body,"Acceso a la estación","h1");
-            Text(body,"Participa como visitante con un alias para esta sesión.","paragraph");
+            Text(body,"Accede con una cuenta de Cyber Duel o juega como visitante sin conexión.","paragraph");
+            var warning=Text(body,"","form-warning");
+            warning.name="access-status";
+            BuildIdentityActions(body, warning);
             Text(body,"Alias de visitante","subhead");
             var field=new TextField {name="guest-alias",value=Alias,maxLength=20}; field.AddToClassList("entry"); body.Add(field);
-            var warning=Text(body,"","form-warning");
             Action go=()=>{
                 string name=field.value.Trim();
-                if (name.Length<2 || Array.Exists(name.ToCharArray(), c=>!(char.IsLetterOrDigit(c)||c==' '||c=='-'||c=='_')))
+                if (!ValidAlias(name))
                 { warning.text="Usa de 2 a 20 letras, números, espacios, guiones o guiones bajos."; field.Focus(); return; }
+                CancelIdentityFlow();
+                account = null;
+                ClearFacePhoto();
                 if (Alias!=name || sessionNumber==0) { Wins=0; sessionNumber=UnityEngine.Random.Range(4096,65536); activity.Clear(); }
                 Alias=name; PickFaction();
             };
             ActionButton(body,"guest","Continuar como visitante","arrow-right",go,"primary");
             field.RegisterCallback<KeyDownEvent>(e=>{if(e.keyCode==KeyCode.Return){go();e.StopPropagation();}});
-            Text(body,"Servicios de cuenta pendientes de integración","subhead");
-            var services=Box(body,"services");
-            foreach (var item in new[]{("Crear cuenta","user-round"),("Usuario y contraseña","lock-keyhole"),("DeepFace · identidad 1:1","webcam"),("Google Authenticator · TOTP","key-round")})
-            {
-                var e=Box(services,"service");Icon(e,item.Item2,20);Text(e,item.Item1,"small");
-            }
             ActionButton(body,"back-menu","Volver al menú","chevron-left",ShowMenu,"quiet"); field.Focus();
         }
         void PickFaction()
         {
+            if (pendingAccount != null) return;
             Base(ScreenId.Factions,menuArt);
             var stage=Box(surface,"selection"); Text(stage,"PROTOCOLO CERO   /   OPERACIONES","eyebrow");
             Text(stage,"Elige tu facción","h1"); var cards=Box(stage,"faction-cards");
@@ -261,7 +294,10 @@ namespace CyberDuel.V4
             Text(content,black?"BLACK HAT":"WHITE HAT","eyebrow"); Text(content,black?"GHOST":"AEGIS","faction-title");
             Text(content,black?"Sabotaje virtual e interferencia. Examina archivos y construye el paquete que pondrá a prueba la defensa.":"Protección y recuperación. Activa las defensas a tiempo y conserva la integridad del sistema.","paragraph");
             ActionButton(content,black?"pick-ghost":"pick-aegis",black?"Entrar en GHOST":"Entrar en AEGIS","arrow-right",()=>{
-                Ghost=black; Record("Acceso de visitante a "+Faction+" OS"); BeginIntro(true);
+                Ghost=black;
+                Record((account == null ? "Acceso de visitante a " : "Acceso de cuenta a ") + Faction+" OS");
+                RememberFaction(Faction);
+                BeginIntro(true);
             },"primary");
         }
     }

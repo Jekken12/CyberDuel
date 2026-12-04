@@ -11,7 +11,16 @@ namespace CyberDuel.V4
         TextField address, portField;
         string lastIp="127.0.0.1", lastPort="7777";
         bool inNetworkOperation;
+        OperationKind selectedOperation;
         bool unread;
+        CredentialView credential, expandedCredential;
+
+        sealed class CredentialView
+        {
+            public Label Alias, Authentication, Otp, Face;
+            public VisualElement Avatar;
+            public Image Photo;
+        }
         string[] docs = {"Protocolo de acceso","Guía de operación","Política de invitados"};
 
         void ShowDesktop()
@@ -21,11 +30,10 @@ namespace CyberDuel.V4
             Picture(brand,Ghost?ghostEmblem:aegisEmblem,"mini-emblem"); Text(brand,Faction+" OS","os-brand");
             Text(brand,Ghost?"/  CONSOLA DE OPERACIONES":"/  ESTACIÓN DE SEGURIDAD","os-edition");
             var status=Box(top,"row"); Icon(status,"network",21);
-            osConnection=Text(status,room.Connected?"Sala LAN":"Sesión local","status-text");
+            osConnection=Text(status,DesktopConnection,"status-text");
             ActionButton(status,"notifications","","bell",()=>OpenApp(7),"icon-button").tooltip="Notificaciones";
             osClock=Text(status,DateTime.Now.ToString("HH:mm"),"clock");
-            ActionButton(status,"logout","","power",()=>{var c=Modal("Cerrar sesión");Text(c,"Se perderán el historial y los resultados de este visitante.","paragraph");
-                ActionButton(c,"confirm-logout","Cerrar sesión","power",()=>{Alias="";Wins=0;sessionNumber=0;activity.Clear();ShowMenu();},"primary");},"icon-button").tooltip="Cerrar sesión";
+            ActionButton(status,"logout","","power",ConfirmIdentityLogout,"icon-button").tooltip="Cerrar sesión";
 
             var desktop=Box(surface,"desktop-body");
             Credential(desktop);
@@ -51,13 +59,80 @@ namespace CyberDuel.V4
 
         void Credential(VisualElement parent)
         {
-            var id=Box(parent,"credential"); var hdr=Box(id,"row-between");
-            Text(hdr,Ghost?"IDENTIDAD CLANDESTINA":"CREDENCIAL DE SEGURIDAD","eyebrow");Text(hdr,GuestId,"id-number");
-            var person=Box(id,"person"); var avatar=Box(person,"avatar"); Icon(avatar,"user-round",37);
-            var data=Box(person,"grow");Text(data,Alias,"person-name");
-            Text(data,(Ghost?"GHOST  /  Operador":"AEGIS  /  Analista")+(Wins>=3?" sénior":" inicial"),"small");
-            Picture(person,Ghost?ghostEmblem:aegisEmblem,"card-emblem");
-            var foot=Box(id,"id-footer");Text(foot,"Visitante · sin verificar","small");Text(foot,Wins+" victorias","small");
+            var card = new Button(() => { Sound("open"); OpenCredential(); })
+            { name = "expand-credential", tooltip = "Ampliar credencial del operador" };
+            card.AddToClassList("credential");
+            parent.Add(card);
+            var header = Box(card, "row-between");
+            Text(header, Ghost ? "IDENTIDAD CLANDESTINA" : "CREDENCIAL DE SEGURIDAD", "eyebrow");
+            var marks = Box(header, "row");
+            Picture(marks, Ghost ? ghostEmblem : aegisEmblem, "credential-emblem");
+            Icon(marks, "maximize-2", 20);
+            credential = DrawCredential(card, false);
+            RefreshCredential();
+        }
+
+        void OpenCredential()
+        {
+            var card = Modal("Credencial del operador");
+            card.name = "expanded-credential";
+            card.AddToClassList("credential-detail-modal");
+            expandedCredential = DrawCredential(card, true);
+            card.RegisterCallback<DetachFromPanelEvent>(_ => expandedCredential = null);
+            RefreshCredential();
+        }
+
+        CredentialView DrawCredential(VisualElement card, bool expanded)
+        {
+            var person = Box(card, "person");
+            var portrait = Box(person, "avatar");
+            var avatar = Icon(portrait, AccountAvatar, expanded ? 74 : 48);
+            var photo = new Image { name = expanded ? "operator-photo-expanded" : "operator-photo",
+                scaleMode = ScaleMode.ScaleAndCrop };
+            photo.AddToClassList("credential-photo"); portrait.Add(photo);
+            var data = Box(person, "person-data");
+            var alias = Text(data, Alias, "person-name"); alias.enableRichText = false;
+            Text(data, OperatorId, "id-number").name = expanded ? "expanded-operator-id" : "operator-id";
+            if (expanded && account != null) Text(data, account.Profile.operator_id, "small");
+            Text(data, Faction + "  /  " + (Ghost ? "Black Hat" : "White Hat"), "credential-role");
+            Text(data, "Rango " + (account?.Profile.rank ?? (Wins >= 3 ? "Sénior" : "Inicial")), "small");
+            Text(data, account == null ? $"{Wins} victorias en sesión" :
+                $"{account.Profile.wins} victorias · {account.Profile.losses} derrotas", "small");
+            if (expanded && account != null) Text(data, $"{Wins} victorias en esta sesión", "small");
+            if (expanded) Picture(person, Ghost ? ghostEmblem : aegisEmblem, "card-emblem");
+            var badges = Box(card, "credential-badges");
+            var auth = Text(badges, "", "credential-badge"); auth.name = expanded ? "expanded-auth-status" : "operator-auth-status";
+            var otp = Text(badges, "", "credential-badge"); otp.name = expanded ? "expanded-otp-status" : "operator-otp-status";
+            var face = Text(badges, "", "credential-badge"); face.name = expanded ? "expanded-face-status" : "operator-face-status";
+            return new CredentialView { Alias = alias, Authentication = auth, Otp = otp, Face = face, Avatar = avatar, Photo = photo };
+        }
+
+        private void RefreshCredential()
+        {
+            RefreshCredential(credential);
+            RefreshCredential(expandedCredential);
+        }
+
+        void RefreshCredential(CredentialView view)
+        {
+            if (view == null) return;
+            bool active = account?.IsActive == true;
+            bool otp = active && account.Profile.otp_verified;
+            string face = FaceCaption;
+            view.Alias.text = Alias;
+            view.Alias.tooltip = Alias;
+            view.Authentication.text = IdentityCaption;
+            view.Authentication.EnableInClassList("credential-confirmed", active);
+            view.Otp.text = "TOTP comprobado";
+            view.Otp.EnableInClassList("credential-confirmed", otp);
+            view.Otp.style.display = otp ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Face.text = face;
+            view.Face.EnableInClassList("credential-confirmed", active && account.Profile.face_status == "verified");
+            view.Face.EnableInClassList("credential-enrolled", active && account.Profile.face_status == "enrolled");
+            view.Face.style.display = face.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Photo.image = active ? facePhoto : null;
+            view.Photo.style.display = view.Photo.image ? DisplayStyle.Flex : DisplayStyle.None;
+            view.Avatar.style.display = view.Photo.image ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         void OpenApp(int index)
@@ -88,8 +163,7 @@ namespace CyberDuel.V4
                 case 2: Security(content);break;
                 case 3: Files(content);break;
                 case 4: History(content,false);break;
-                case 5: Text(content,Ghost?"Identidad del operador":"Perfil de visitante","h2");Text(content,Alias+"  /  "+GuestId,"subhead");
-                    Text(content,"Facción "+Faction+" · "+Wins+" victorias en esta sesión. Avatar genérico. Acceso de visitante sin verificación de identidad.","paragraph");break;
+                case 5: ShowIdentityProfile(content);break;
                 case 6: Settings(content);break;
                 case 7: History(content,true);break;
             }
@@ -124,7 +198,7 @@ namespace CyberDuel.V4
             cmd.RegisterCallback<KeyDownEvent>(e=>{
                 if(e.keyCode!=KeyCode.Return&&e.keyCode!=KeyCode.KeypadEnter)return;
                 string value=cmd.value.Trim().ToLowerInvariant();cmd.value="";
-                var response=value=="help"?"help · whoami · status · clear":value=="whoami"?Alias+" / "+GuestId:
+                var response=value=="help"?"help · whoami · status · clear":value=="whoami"?Alias+" / "+OperatorId:
                     value=="status"?room.Status:"Orden de estación desconocida. Escribe help.";
                 if(value=="clear")transcript.text="";else{string lines=transcript.text+"\n› "+value+"\n"+response;transcript.text=lines.Length>650?lines.Substring(lines.Length-650):lines;}
                 Sound("key");e.StopPropagation();
@@ -168,15 +242,26 @@ namespace CyberDuel.V4
                 Record(room.Status); unread=true; ShowDesktop(); OpenApp(0); return;
             }
             if(Screen!=ScreenId.Desktop)return;
-            if(osConnection!=null)osConnection.text=room.Connected?"Sala LAN":"Sesión local";
+            if(osConnection!=null)osConnection.text=DesktopConnection;
             if(roomContents!=null && roomContents.panel!=null)WorkFolder();
         }
         void WorkFolder()
         {
             var p=roomContents;if(p==null)return;p.Clear();
             Text(p,"OPERACIONES  /  "+Faction,"eyebrow");Text(p,"Trabajo","h2");
+            var kind=room.Active && (room.IsHost || room.Connected)?room.SelectedOperation:selectedOperation;
+            var selection=Box(p,"row");
+            foreach(var choice in new[]{OperationKind.Delivery,OperationKind.Firewall,OperationKind.Data})
+            {
+                var option=OperationCatalog.Get(choice);
+                ActionButton(selection,"select-"+option.Id,option.Title,
+                    choice==OperationKind.Data?"fingerprint":choice==OperationKind.Firewall?"shield":"crosshair",
+                    ()=>{selectedOperation=choice;WorkFolder();},kind==choice?"chip-on":"chip").SetEnabled(!room.Active);
+            }
+            var descriptor=OperationCatalog.Get(kind);
             var mode=Box(p,"mode-tile");Icon(mode,"crosshair",40);var copy=Box(mode,"grow");
-            Text(copy,"Malware Delivery","subhead");Text(copy,"Entrenamiento local o duelo LAN","small");
+            Text(copy,descriptor.Title,"subhead").name="work-operation";
+            Text(copy,descriptor.Brief,"small");
             var options=Box(p,"row");
             ActionButton(options,"difficulty-easy","Principiante","",()=>{expert=false;WorkFolder();},expert?"chip":"chip-on").SetEnabled(!room.Active);
             ActionButton(options,"difficulty-hard","Experta","",()=>{expert=true;WorkFolder();},expert?"chip-on":"chip").SetEnabled(!room.Active);
@@ -190,7 +275,7 @@ namespace CyberDuel.V4
                 portField=new TextField("Puerto"){value=lastPort,maxLength=5,name="join-port"};portField.AddToClassList("port-field");fields.Add(portField);
                 portField.RegisterValueChangedCallback(e=>lastPort=e.newValue);
                 ActionButton(fields,"join","Conectar","network",()=>{if(ReadPort(out ushort port))room.Join(Ghost,Alias,lastIp,port);},"chip").SetEnabled(room.Available);
-                ActionButton(p,"host","Crear partida","server",()=>{if(ReadPort(out ushort port))room.Host(Ghost,expert,Alias,port);},"chip").SetEnabled(room.Available);
+                ActionButton(p,"host","Crear partida","server",()=>{if(ReadPort(out ushort port))room.Host(Ghost,expert,Alias,port,selectedOperation);},"chip").SetEnabled(room.Available);
             }
             if(room.Active)
             {
@@ -208,9 +293,10 @@ namespace CyberDuel.V4
             Text(p,"Salas privadas por Internet · Photon Fusion pendiente","small");
             var catalog=new Foldout{text="Próximos desafíos",value=false};
             p.Add(catalog);
-            for(int i=1;i<OperationCatalog.Rounds.Count;i++)
+            foreach(var def in OperationCatalog.Rounds)
             {
-                var def=OperationCatalog.Rounds[i];var row=Box(catalog,"list-row");
+                if(def.Module!=null)continue;
+                var row=Box(catalog,"list-row");
                 var img=Box(row,"glyph");img.style.width=38;img.style.height=38;img.style.marginRight=12;
                 img.style.backgroundImage=new StyleBackground(Resources.Load<Sprite>(def.Sprite));
                 var detail=Box(row,"grow");Text(detail,def.Title,"subhead");Text(detail,def.Brief+"  ·  En desarrollo","small");
@@ -224,21 +310,23 @@ namespace CyberDuel.V4
         void StartNetworkOperation(){ if(Screen==ScreenId.Desktop)LaunchOperation(true); }
         void LaunchOperation(bool network)
         {
-            var session=network?room.Operation:OperationView.CreateTraining(Ghost,expert,briefing:true);
+            var descriptor=OperationCatalog.Get(network?room.SelectedOperation:selectedOperation);
+            var session=network?room.Operation:descriptor.Module.Train(Ghost,expert);
             if(session==null)return;
             Base(ScreenId.Operation,Ghost?ghostWallpaper:aegisWallpaper);
             inNetworkOperation=network;
             var panel=Box(surface,"operation-host");
             Action<bool> finish=won=>{
                 if(won)Wins++;
-                Record((network?"LAN":"Entrenamiento")+" · "+(won?"Victoria de ":"Resultado favorable al rival de ")+Faction);
+                Record((network?"LAN":"Entrenamiento")+" · "+descriptor.Title+" · "+
+                    (won?"Victoria de ":"Resultado favorable al rival de ")+Faction);
                 unread=true;
                 inNetworkOperation=false;
                 if(network)room.Operation?.Dispose();
                 trainingShortcut=false;ShowDesktop();if(network)OpenApp(0);
             };
             Action<string> cue=id=>Sound(id=="win"?"victory":id=="lose"?"defeat":id);
-            operation=new BriefedOperationScreen(panel,OperationCatalog.Rounds[0],session,Ghost,reduced,
+            operation=new BriefedOperationScreen(panel,descriptor,session,Ghost,reduced,
                 !network,Ghost?ghostEmblem:aegisEmblem,finish,cue,()=>{
                     if(network)room.Cancel();
                     else { trainingShortcut=false;ShowDesktop();OpenApp(0); }

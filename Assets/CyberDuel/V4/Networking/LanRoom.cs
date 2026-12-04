@@ -33,6 +33,7 @@ namespace CyberDuel.V4
         bool PeerReady { get; }
         bool LocalGhost { get; }
         bool Expert { get; }
+        OperationKind SelectedOperation { get; }
         string LocalAlias { get; }
         string PeerAlias { get; }
         string Status { get; }
@@ -40,7 +41,7 @@ namespace CyberDuel.V4
         IReadOnlyList<LanAdvert> Rooms { get; }
         event Action Changed;
         event Action Started;
-        bool Host(bool ghost, bool expert, string alias, ushort port);
+        bool Host(bool ghost, bool expert, string alias, ushort port, OperationKind kind = OperationKind.Delivery);
         bool Join(bool ghost, string alias, string ip, ushort port);
         void SetReady(bool ready);
         void Discover();
@@ -61,6 +62,7 @@ namespace CyberDuel.V4
         public bool PeerReady => lobby?.PeerReady == true;
         public bool LocalGhost => lobby?.LocalGhost == true;
         public bool Expert => lobby?.Expert == true;
+        public OperationKind SelectedOperation => lobby?.SelectedOperation ?? OperationKind.Delivery;
         public string LocalAlias => lobby?.LocalAlias;
         public string PeerAlias => lobby?.PeerAlias;
         public bool Playing => Operation != null;
@@ -79,8 +81,8 @@ namespace CyberDuel.V4
             return lobby;
         }
 
-        public bool Host(bool ghost, bool expert, string alias, ushort port = 7777)
-            => Transport()?.Host(ghost, expert, alias, port) == true;
+        public bool Host(bool ghost, bool expert, string alias, ushort port = 7777,
+            OperationKind kind = OperationKind.Delivery) => Transport()?.Host(ghost, expert, alias, port, kind) == true;
 
         public bool Join(bool ghost, string alias, string ip, ushort port = 7777)
             => Transport()?.Join(ghost, alias, ip, port) == true;

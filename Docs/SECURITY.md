@@ -6,23 +6,29 @@ El modo visitante utiliza un alias público y un avatar genérico. Su credencial
 
 Los comandos de Malware Delivery alimentan un intérprete cerrado de reglas de juego. Un archivo es una entrada de un catálogo en memoria. Sus nombres, extensiones y miniaturas pertenecen al juego. El entrenamiento se resuelve con un rival local y sus resultados se distinguen de los duelos entre personas.
 
+Los paquetes de Firewall Siege son registros de juego en memoria. Sus tres rutas, señales y sellos son ficticios. La LAN transmite intenciones y estados de la ronda entre los jugadores.
+
+Data Corruption calcula SHA-256 real en el Host de Unity sobre bytes de demostración en memoria. La huella verifica la integridad del archivo de esa ronda. La integración con FastAPI queda para una etapa posterior.
+
 ## Límites de confianza
 
 | Frontera | Dato aceptado | Decisión |
 |---|---|---|
-| UI a árbitro | Pulsación, carácter, selección, cambio de ranura, envío o contramedida | El árbitro comprueba rol, fase, catálogo, orden, reloj y disponibilidad. |
+| UI a árbitro | Pulsación, carácter, selección, cambio de ranura, envío, contramedida o clasificación de un paquete virtual | El árbitro comprueba rol, fase, catálogo, reloj, disponibilidad y, según la operación, orden, energía y vigencia del paquete. |
 | Cliente a Host | Acciones y confirmación de preparado | El Host asigna el rol por conexión, valida y distribuye el estado. |
 | Host a cliente | Reloj, cambios de fase, puntuación y desenlace | El cliente presenta la decisión del Host. |
-| Visitante a identidad real | Elección expresa del flujo de cuenta en una versión futura | El servicio de identidad verificará la autenticación. |
+| Visitante a cuenta | Elección expresa del flujo de cuenta | Keycloak autentica. FastAPI valida el token y proporciona el perfil. |
 
 Un jugador que controla el Host también controla el proceso que arbitra la partida. Puede alterar el reloj y los resultados. Para una competición con premios o clasificaciones persistentes, el árbitro deberá ejecutarse en infraestructura dedicada bajo control del organizador. El servidor de clasificación deberá aceptar resultados únicamente de árbitros inscritos. Una desconexión de ese árbitro requiere anular la partida cuando falte un resultado confirmado.
 
-## Integración posterior de cuentas
+## Cuentas locales y ampliación de identidad
 
-1. Unity será un cliente público. Abrirá el navegador del sistema para el flujo OpenID Connect de Keycloak con código de autorización y PKCE S256, un desafío nuevo por intento, redirección registrada, `state` y `nonce`. Keycloak administrará el alta y las contraseñas. [Endpoints de Keycloak](https://www.keycloak.org/securing-apps/oidc-layers) · [Recomendaciones OAuth](https://datatracker.ietf.org/doc/html/rfc9700)
-2. FastAPI validará firma, emisor, audiencia, vigencia y permisos antes de consultar PostgreSQL. El identificador del perfil estará ligado al par emisor y sujeto. Las pantallas de Unity solicitarán estado al servicio. Las credenciales públicas del cliente y las claves del servidor tendrán ciclos de vida separados.
-3. Keycloak ofrecerá TOTP como segundo factor opcional, compatible con Google Authenticator. El enrolamiento exigirá confirmar un código. El servicio limitará intentos, impedirá reutilizar un código ya aceptado y ofrecerá recuperación controlada. La semilla pertenece al proveedor de identidad. [RFC 6238](https://datatracker.ietf.org/doc/html/rfc6238)
-4. El participante autorizado podrá solicitar verificación facial **1:1** de su cuenta previamente enrolada. El servidor emitirá un reto breve de presencia con caducidad y uso único, comprobará calidad de captura, aplicará detección de suplantación y comparará con la referencia de esa cuenta. Las pruebas de aceptación incluirán fotografía impresa, pantalla, repetición de vídeo, iluminación variable y rechazos de usuarios genuinos. El equipo deberá medir y ajustar umbrales en el equipo de la demostración. DeepFace aporta modelos de comparación y comprobaciones antispoofing. La resistencia del flujo completo necesita evaluación propia. [DeepFace](https://github.com/serengil/deepface)
+La infraestructura local está descrita en [AUTH.md](AUTH.md). El flujo implementado de verificación 1:1, la comprobación pasiva de suplantación y el almacenamiento cifrado se documentan en [BIOMETRICS.md](BIOMETRICS.md). El diseño que sigue también recoge requisitos para un despliegue fuera de loopback.
+
+1. Unity es un cliente público. Abre el navegador para Authorization Code con PKCE S256, un desafío por intento, redirección registrada, `state` y `nonce`. Keycloak administra las cuentas y contraseñas. [Endpoints de Keycloak](https://www.keycloak.org/securing-apps/oidc-layers) · [Recomendaciones OAuth](https://datatracker.ietf.org/doc/html/rfc9700)
+2. FastAPI valida firma, emisor, audiencia, vigencia y permisos antes de consultar PostgreSQL. El perfil está ligado al par emisor y sujeto. Las estadísticas, el rango y el estado facial se leen del servidor.
+3. Keycloak permite enrolar TOTP como segundo factor opcional y configura el rechazo de reutilización de un código. La semilla se gestiona en el proveedor. Unity no afirma que una cuenta tenga TOTP activo. [RFC 6238](https://datatracker.ietf.org/doc/html/rfc6238)
+4. El participante autorizado puede solicitar verificación facial **1:1** de su cuenta previamente enrolada. El servidor comprueba la captura, aplica detección pasiva de suplantación y compara con la referencia de la cuenta. Un reto activo y las pruebas controladas con impresiones, pantallas y repetición de vídeo forman parte del trabajo previo a un uso de mayor riesgo. [DeepFace](https://github.com/serengil/deepface)
 5. El enrolamiento y la eliminación de referencias requerirán autorización y una política de retención explícita. Los invitados y estudiantes podrán completar la demostración con el avatar genérico. Las plantillas faciales deberán tratarse como información sensible, incluso cuando ya se haya descartado la fotografía.
 
 ## Criptografía e infraestructura previstas

@@ -1,0 +1,55 @@
+.fw-main { flex-grow: 1; min-height: 0; padding: 1.6% 5%; }
+.fw-overview { flex-direction: row; align-items: center; margin-bottom: 16px; flex-shrink: 0; }
+.fw-title { flex-grow: 1; min-width: 0; }
+.fw-meter { min-width: 183px; margin-left: 20px; }
+.fw-root .fw-meter-value { font-size: 28px; -unity-font-style: bold; }
+.fw-meter-track { height: 8px; margin-top: 4px; background-color: var(--line); border-radius: 4px; overflow: hidden; }
+.fw-meter-fill { height: 100%; background-color: var(--accent); }
+.fw-energy .fw-meter-fill { background-color: rgb(194,132,70); }
+.fw-timer { min-width: 137px; margin-left: 32px; padding-left: 18px; border-left-width: 2px; border-left-color: var(--accent); }
+.fw-body { flex-direction: row; flex-grow: 1; min-height: 0; }
+.fw-board, .fw-sidebar { background-color: var(--surface); border-width: 1px; border-color: var(--line); border-radius: 10px; }
+.fw-board { flex-grow: 1; min-width: 0; margin-right: 16px; padding: 14px 18px; }
+.fw-sidebar { width: 25%; min-width: 250px; padding: 15px; flex-shrink: 0; }
+.fw-board-head { flex-direction: row; align-items: center; min-height: 49px; flex-shrink: 0; }
+.fw-board-head .op-kicker { flex-grow: 1; }
+.fw-router { width: 67px; height: 44px; margin-right: 10px; }
+.fw-network { flex-direction: row; align-items: stretch; flex-grow: 1; min-height: 0; margin-top: 8px; }
+.fw-routes { flex-grow: 1; min-width: 0; }
+.fw-lane { flex-grow: 1; flex-basis: 0; min-height: 69px; margin-bottom: 8px; padding: 5px 8px; background-color: var(--alt); border-radius: 6px; border-left-width: 3px; border-left-color: rgb(53,144,145); }
+.fw-lane-1 { border-left-color: rgb(116,102,163); }
+.fw-lane-2 { border-left-color: rgb(186,137,61); }
+.fw-root .fw-lane-label { color: var(--muted); font-size: 14px; -unity-font-style: bold; letter-spacing: 1px; }
+.fw-track { flex-grow: 1; min-height: 41px; position: relative; }
+.fw-line { position: absolute; top: 21%; left: 0; right: 0; height: 2px; background-color: var(--line); }
+.fw-line-secondary { top: 69%; }
+.fw-server { width: 142px; align-items: center; justify-content: center; border-left-width: 1px; border-left-color: var(--line); }
+.fw-server-icon { width: 110px; height: 126px; margin-bottom: 10px; }
+.fw-packet { position: absolute; height: 31px; width: 88px; padding-left: 4px; flex-direction: row; align-items: center; background-color: var(--surface); border-radius: 5px; border-width: 1px; border-color: var(--line); border-bottom-width: 3px; }
+.fw-clue-0 { border-bottom-color: rgb(65,156,112); }
+.fw-clue-1 { border-bottom-color: rgb(187,130,54); }
+.fw-clue-2 { border-bottom-color: rgb(205,75,83); }
+.fw-packet:hover, .fw-packet:focus, .fw-root .fw-chosen { border-color: var(--accent); background-color: var(--select); }
+.fw-inspecting { opacity: .6; }
+.fw-packet-icon { width: 24px; height: 24px; margin-right: 4px; }
+.fw-root .fw-packet-id { font-size: 12px; -unity-font-style: bold; }
+.fw-drops, .fw-channels, .fw-feed { flex-direction: row; flex-shrink: 0; }
+.fw-drops { margin-top: 7px; }
+.fw-root .fw-drop { flex-grow: 1; flex-basis: 0; margin-right: 6px; padding: 4px; min-height: 52px; }
+.fw-root .fw-icon-button { flex-direction: row; align-items: center; justify-content: flex-start; }
+.fw-button-icon { width: 24px; height: 24px; margin-right: 7px; }
+.fw-root .fw-button-label { font-size: 16px; -unity-font-style: bold; }
+.fw-root .fw-payload { margin-top: 5px; padding-left: 8px; min-height: 34px; }
+.fw-payload .fw-button-icon { width: 28px; height: 28px; }
+.fw-channels { margin-top: 9px; }
+.fw-root .fw-channels Button { flex-grow: 1; flex-basis: 0; margin-right: 4px; padding: 0; min-height: 34px; font-size: 16px; }
+.fw-root .fw-sidebar .op-primary { margin: 10px 0 8px 0; min-height: 42px; }
+.fw-root .fw-policy { padding: 7px 0; border-bottom-width: 1px; border-bottom-color: var(--line); font-size: 17px; white-space: normal; }
+.fw-root .fw-inspector-title { margin-top: 14px; margin-bottom: 6px; }
+.fw-root .fw-detail { white-space: normal; font-size: 17px; padding: 8px; background-color: var(--alt); border-radius: 5px; }
+.fw-activity { flex-shrink: 0; margin-top: 10px; min-height: 62px; }
+.fw-root .fw-verdict { padding: 4px 8px; margin: 5px 8px 0 0; border-radius: 4px; background-color: var(--select); border-left-width: 3px; border-left-color: var(--accent); font-size: 14px; transition-property: opacity; transition-duration: 220ms; }
+.fw-root .fw-verdict-2 { border-left-color: rgb(205,75,83); }
+.fw-root .fw-verdict-3 { border-left-color: rgb(65,156,112); }
+.fw-result-metrics { flex-wrap: wrap; }
+.fw-result-metrics .op-stat { min-width: 27%; margin-bottom: 6px; }
